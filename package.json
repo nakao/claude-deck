@@ -1,6 +1,6 @@
 {
   "name": "claude-deck",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "private": true,
   "description": "Stream Deck / Stream Deck + plugin that shows Claude Code agent status and session stats",
   "license": "MIT",

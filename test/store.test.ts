@@ -149,3 +149,16 @@ test("keys can follow sessions by project or session name", async () => {
 	assert.equal(ctx.resolveSession({ slot: "2", match: "" })?.id, "n2");
 	assert.equal(ctx.slotLabel({ match: "elgate" }), '"elgate"');
 });
+
+test("a resumed session keeps its original order", () => {
+	let t = 1000;
+	const store = new SessionStore(() => t);
+	store.applyHook({ session_id: "a", hook_event_name: "SessionStart" });
+	t = 2000;
+	store.applyHook({ session_id: "b", hook_event_name: "SessionStart" });
+	t = 3000;
+	store.applyHook({ session_id: "a", hook_event_name: "SessionEnd" });
+	t = 4000;
+	store.applyHook({ session_id: "a", hook_event_name: "SessionStart" });
+	assert.deepEqual(store.list().map((s) => s.id), ["a", "b"]);
+});

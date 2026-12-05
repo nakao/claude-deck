@@ -122,6 +122,8 @@ const clip = (s: string | undefined): string | undefined => (s && s.length > MAX
  */
 export class SessionStore extends EventEmitter {
 	readonly sessions = new Map<string, Session>();
+	/** Start time of sessions that ended, so a resumed session keeps its place ("n番目"). */
+	private readonly firstSeen = new Map<string, number>();
 
 	constructor(private readonly now: () => number = Date.now) {
 		super();
@@ -137,7 +139,7 @@ export class SessionStore extends EventEmitter {
 				project: projectName(cwd),
 				state: "idle",
 				unread: false,
-				startedAt: t,
+				startedAt: this.firstSeen.get(id) ?? t,
 				updatedAt: t,
 				stateSince: t,
 				stats: {},
@@ -176,6 +178,8 @@ export class SessionStore extends EventEmitter {
 
 		if (event === "SessionEnd") {
 			const s = this.sessions.get(id);
+			// The desktop app ends and resumes the same session id (e.g. when it is idle); keep its place in the order.
+			if (s) this.firstSeen.set(id, s.startedAt);
 			this.sessions.delete(id);
 			this.emit("change", s);
 			return s;
