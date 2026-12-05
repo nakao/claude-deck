@@ -1,0 +1,332 @@
+import { EventEmitter } from "node:events";
+
+/**
+ * Agent state of one Claude Code session, as seen from hooks.
+ *
+ * - `idle`: session open, nothing in progress (after SessionStart).
+ * - `running`: Claude is working (after UserPromptSubmit / tool use).
+ * - `permission`: Claude is waiting for the user to approve a tool call.
+ * - `input`: Claude is waiting for the user's input (idle prompt, question, elicitation).
+ * - `done`: Claude finished its turn. `unread` tells whether the user has looked at it.
+ * - `error`: the turn ended because of an API error.
+ */
+export type AgentState = "idle" | "running" | "permission" | "input" | "done" | "error";
+
+export type SessionStats = {
+	model?: string;
+	costUsd?: number;
+	durationMs?: number;
+	apiDurationMs?: number;
+	linesAdded?: number;
+	linesRemoved?: number;
+	contextUsedPct?: number;
+	contextWindowSize?: number;
+	inputTokens?: number;
+	outputTokens?: number;
+	fiveHourPct?: number;
+	fiveHourResetsAt?: number;
+	sevenDayPct?: number;
+	sevenDayResetsAt?: number;
+	version?: string;
+};
+
+export type Session = {
+	id: string;
+	name?: string;
+	cwd?: string;
+	project: string;
+	state: AgentState;
+	unread: boolean;
+	startedAt: number;
+	updatedAt: number;
+	/** When the current state began (used for the elapsed timer on keys). */
+	stateSince: number;
+	lastPrompt?: string;
+	lastResponse?: string;
+	/** Message of the pending notification / permission request. */
+	pending?: string;
+	currentTool?: string;
+	transcriptPath?: string;
+	stats: SessionStats;
+};
+
+/** JSON body that Claude Code posts to an HTTP hook. Only the fields we use are typed. */
+export type HookInput = {
+	hook_event_name?: string;
+	session_id?: string;
+	cwd?: string;
+	transcript_path?: string;
+	prompt?: string;
+	message?: string;
+	title?: string;
+	notification_type?: string;
+	tool_name?: string;
+	tool_input?: Record<string, unknown>;
+	last_assistant_message?: string;
+	source?: string;
+	reason?: string;
+	error?: unknown;
+	agent_id?: string;
+	[key: string]: unknown;
+};
+
+/** JSON that Claude Code pipes into the status line command (forwarded by bridge/statusline.mjs). */
+export type StatusLineInput = {
+	session_id?: string;
+	session_name?: string;
+	cwd?: string;
+	transcript_path?: string;
+	version?: string;
+	model?: { id?: string; display_name?: string };
+	workspace?: { current_dir?: string; project_dir?: string };
+	cost?: {
+		total_cost_usd?: number;
+		total_duration_ms?: number;
+		total_api_duration_ms?: number;
+		total_lines_added?: number;
+		total_lines_removed?: number;
+	};
+	context_window?: {
+		total_input_tokens?: number;
+		total_output_tokens?: number;
+		context_window_size?: number;
+		used_percentage?: number;
+	};
+	rate_limits?: {
+		five_hour?: { used_percentage?: number; resets_at?: number };
+		seven_day?: { used_percentage?: number; resets_at?: number };
+	};
+};
+
+/** Priority used to pick "the session that needs you most". Higher wins. */
+const PRIORITY: Record<AgentState, number> = {
+	permission: 50,
+	input: 40,
+	error: 35,
+	done: 30,
+	running: 20,
+	idle: 10,
+};
+
+const MAX_TEXT = 20_000;
+const clip = (s: string | undefined): string | undefined => (s && s.length > MAX_TEXT ? s.slice(0, MAX_TEXT) + "\n…" : s);
+
+/**
+ * In-memory store of Claude Code sessions. Emits `change` whenever anything visible changes.
+ */
+export class SessionStore extends EventEmitter {
+	readonly sessions = new Map<string, Session>();
+
+	constructor(private readonly now: () => number = Date.now) {
+		super();
+	}
+
+	private ensure(id: string, cwd?: string): Session {
+		let s = this.sessions.get(id);
+		if (!s) {
+			const t = this.now();
+			s = {
+				id,
+				cwd,
+				project: projectName(cwd),
+				state: "idle",
+				unread: false,
+				startedAt: t,
+				updatedAt: t,
+				stateSince: t,
+				stats: {},
+			};
+			this.sessions.set(id, s);
+		}
+		if (cwd && cwd !== s.cwd) {
+			s.cwd = cwd;
+			s.project = projectName(cwd);
+		}
+		return s;
+	}
+
+	private setState(s: Session, state: AgentState): void {
+		if (s.state !== state) {
+			s.state = state;
+			s.stateSince = this.now();
+		}
+	}
+
+	/** Applies one hook event. Returns the affected session, if any. */
+	applyHook(input: HookInput): Session | undefined {
+		const id = input.session_id;
+		const event = input.hook_event_name;
+		if (!id || !event) return undefined;
+
+		// Hooks fired inside subagents describe the subagent, not the main agent: keep the main state.
+		if (input.agent_id && event !== "SubagentStop") {
+			const s = this.sessions.get(id);
+			if (s) {
+				s.updatedAt = this.now();
+				this.emit("change", s);
+			}
+			return s;
+		}
+
+		if (event === "SessionEnd") {
+			const s = this.sessions.get(id);
+			this.sessions.delete(id);
+			this.emit("change", s);
+			return s;
+		}
+
+		const s = this.ensure(id, input.cwd);
+		s.updatedAt = this.now();
+		if (input.transcript_path) s.transcriptPath = input.transcript_path;
+
+		switch (event) {
+			case "SessionStart":
+				this.setState(s, "idle");
+				s.pending = undefined;
+				break;
+			case "UserPromptSubmit":
+				this.setState(s, "running");
+				s.lastPrompt = clip(input.prompt);
+				s.pending = undefined;
+				s.currentTool = undefined;
+				s.unread = false;
+				break;
+			case "PreToolUse":
+				this.setState(s, "running");
+				s.currentTool = input.tool_name;
+				s.pending = undefined;
+				break;
+			case "PostToolUse":
+			case "PostToolUseFailure":
+				this.setState(s, "running");
+				s.currentTool = undefined;
+				s.pending = undefined;
+				break;
+			case "PermissionRequest":
+				this.setState(s, "permission");
+				s.pending = describeTool(input);
+				s.unread = true;
+				break;
+			case "Notification": {
+				const type = input.notification_type ?? "";
+				if (type === "permission_prompt") {
+					this.setState(s, "permission");
+				} else if (["idle_prompt", "agent_needs_input", "elicitation_dialog", "elicitation_url_dialog"].includes(type)) {
+					// idle_prompt arrives after a finished turn has been sitting unanswered; keep "done" if unread.
+					if (!(type === "idle_prompt" && s.state === "done")) this.setState(s, "input");
+				} else {
+					break;
+				}
+				s.pending = clip(input.message ?? input.title);
+				s.unread = true;
+				break;
+			}
+			case "Stop":
+				this.setState(s, "done");
+				s.currentTool = undefined;
+				s.pending = undefined;
+				if (typeof input.last_assistant_message === "string") s.lastResponse = clip(input.last_assistant_message);
+				s.unread = true;
+				break;
+			case "StopFailure":
+				this.setState(s, "error");
+				s.currentTool = undefined;
+				s.pending = clip(typeof input.error === "string" ? input.error : (input.message ?? "API error"));
+				s.unread = true;
+				break;
+			default:
+				break;
+		}
+		this.emit("change", s);
+		return s;
+	}
+
+	/** Applies a status line payload (stats only; it does not change the agent state). */
+	applyStatusLine(input: StatusLineInput): Session | undefined {
+		if (!input.session_id) return undefined;
+		const s = this.ensure(input.session_id, input.workspace?.current_dir ?? input.cwd);
+		s.updatedAt = this.now();
+		if (input.session_name) s.name = input.session_name;
+		if (input.transcript_path) s.transcriptPath = input.transcript_path;
+		const st = s.stats;
+		st.model = input.model?.display_name ?? input.model?.id ?? st.model;
+		st.version = input.version ?? st.version;
+		const c = input.cost;
+		if (c) {
+			st.costUsd = c.total_cost_usd ?? st.costUsd;
+			st.durationMs = c.total_duration_ms ?? st.durationMs;
+			st.apiDurationMs = c.total_api_duration_ms ?? st.apiDurationMs;
+			st.linesAdded = c.total_lines_added ?? st.linesAdded;
+			st.linesRemoved = c.total_lines_removed ?? st.linesRemoved;
+		}
+		const cw = input.context_window;
+		if (cw) {
+			st.contextUsedPct = cw.used_percentage ?? st.contextUsedPct;
+			st.contextWindowSize = cw.context_window_size ?? st.contextWindowSize;
+			st.inputTokens = cw.total_input_tokens ?? st.inputTokens;
+			st.outputTokens = cw.total_output_tokens ?? st.outputTokens;
+		}
+		const rl = input.rate_limits;
+		if (rl) {
+			st.fiveHourPct = rl.five_hour?.used_percentage ?? st.fiveHourPct;
+			st.fiveHourResetsAt = rl.five_hour?.resets_at ?? st.fiveHourResetsAt;
+			st.sevenDayPct = rl.seven_day?.used_percentage ?? st.sevenDayPct;
+			st.sevenDayResetsAt = rl.seven_day?.resets_at ?? st.sevenDayResetsAt;
+		}
+		this.emit("change", s);
+		return s;
+	}
+
+	markRead(id: string): void {
+		const s = this.sessions.get(id);
+		if (s && s.unread) {
+			s.unread = false;
+			this.emit("change", s);
+		}
+	}
+
+	/** Sessions ordered by start time (stable "slots" for keys). */
+	list(): Session[] {
+		return [...this.sessions.values()].sort((a, b) => a.startedAt - b.startedAt);
+	}
+
+	/** The session that most needs attention: waiting > unread done > running > idle, newest first. */
+	mostUrgent(): Session | undefined {
+		const score = (s: Session) => PRIORITY[s.state] + (s.unread ? 5 : 0) - (s.state === "done" && !s.unread ? 15 : 0);
+		return [...this.sessions.values()].sort((a, b) => score(b) - score(a) || b.updatedAt - a.updatedAt)[0];
+	}
+
+	/** Drops sessions that have not been heard from for `maxAgeMs` (crashed terminals never send SessionEnd). */
+	prune(maxAgeMs: number): void {
+		const limit = this.now() - maxAgeMs;
+		let changed = false;
+		for (const [id, s] of this.sessions) {
+			if (s.updatedAt < limit) {
+				this.sessions.delete(id);
+				changed = true;
+			}
+		}
+		if (changed) this.emit("change", undefined);
+	}
+
+	toJSON(): Session[] {
+		return this.list();
+	}
+
+	load(sessions: Session[]): void {
+		for (const s of sessions) if (s && s.id) this.sessions.set(s.id, { ...s, stats: s.stats ?? {} });
+	}
+}
+
+export function projectName(cwd?: string): string {
+	if (!cwd) return "claude";
+	const parts = cwd.split(/[\\/]+/).filter(Boolean);
+	return parts[parts.length - 1] || "claude";
+}
+
+function describeTool(input: HookInput): string {
+	const tool = input.tool_name ?? "tool";
+	const ti = input.tool_input ?? {};
+	const detail = (ti.command ?? ti.file_path ?? ti.url ?? ti.pattern ?? ti.description) as string | undefined;
+	return detail ? `${tool}: ${String(detail).slice(0, 500)}` : `${tool} の実行許可を待っています`;
+}

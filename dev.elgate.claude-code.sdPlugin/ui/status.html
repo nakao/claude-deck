@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja">
+	<head>
+		<meta charset="utf-8" />
+		<script src="https://sdpi-components.dev/releases/v4/sdpi-components.js"></script>
+	</head>
+	<body>
+		<sdpi-item label="セッション">
+			<sdpi-select setting="slot" default="auto">
+				<option value="auto">自動 (いちばん対応が必要なもの)</option>
+				<option value="1">1番目</option><option value="2">2番目</option><option value="3">3番目</option><option value="4">4番目</option>
+				<option value="5">5番目</option><option value="6">6番目</option><option value="7">7番目</option><option value="8">8番目</option>
+			</sdpi-select>
+		</sdpi-item>
+		<sdpi-item label="ヒント"><p style="margin:0">「n番目」は開始順。複数キーに並べるとセッションごとに表示できます。</p></sdpi-item>
+	</body>
+</html>

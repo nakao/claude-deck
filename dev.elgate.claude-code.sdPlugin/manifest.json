@@ -1,0 +1,89 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"Name": "Claude Deck",
+	"Version": "0.1.0.0",
+	"Author": "Elgate",
+	"Description": "Claude Code のエージェント状態(実行中 / 許可待ち / 応答あり)とセッション統計を Stream Deck に表示します。",
+	"Category": "Claude Deck",
+	"CategoryIcon": "imgs/plugin/category",
+	"Icon": "imgs/plugin/marketplace",
+	"CodePath": "bin/plugin.js",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "12"
+		},
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		}
+	],
+	"Nodejs": {
+		"Version": "24",
+		"Debug": "enabled"
+	},
+	"UUID": "dev.elgate.claude-code",
+	"Actions": [
+		{
+			"Name": "Claude 状態",
+			"UUID": "dev.elgate.claude-code.status",
+			"Icon": "imgs/actions/status",
+			"Tooltip": "Claude Code の状態を表示。押すと待っている内容 / 最後の応答をブラウザで開きます。",
+			"PropertyInspectorPath": "ui/status.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Image": "imgs/actions/status-key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Claude 統計",
+			"UUID": "dev.elgate.claude-code.stat",
+			"Icon": "imgs/actions/stat",
+			"Tooltip": "コスト・コンテキスト使用率・レート制限などを表示。押すと表示項目を切り替えます。",
+			"PropertyInspectorPath": "ui/stat.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Image": "imgs/actions/stat-key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Claude ダイヤル",
+			"UUID": "dev.elgate.claude-code.dial",
+			"Icon": "imgs/actions/dial",
+			"Tooltip": "Stream Deck + 用。タッチストリップに状態と統計。回す: 統計切替 / 押す: 応答を開く / タップ: セッション切替",
+			"Controllers": [
+				"Encoder"
+			],
+			"Encoder": {
+				"layout": "layouts/claude-dial.json",
+				"Icon": "imgs/actions/dial-encoder",
+				"TriggerDescription": {
+					"Rotate": "統計を切替",
+					"Push": "応答を開く",
+					"Touch": "次のセッション"
+				}
+			},
+			"States": [
+				{
+					"Image": "imgs/actions/status-key"
+				}
+			]
+		}
+	]
+}

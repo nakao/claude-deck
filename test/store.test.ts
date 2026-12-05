@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { projectName, SessionStore } from "../src/store";
+
+const base = { session_id: "s1", cwd: "/home/u/my-app" };
+
+test("prompt → tools → stop moves through running to done with the response", () => {
+	let t = 1000;
+	const store = new SessionStore(() => t);
+	store.applyHook({ ...base, hook_event_name: "SessionStart", source: "startup" });
+	assert.equal(store.sessions.get("s1")?.state, "idle");
+	assert.equal(store.sessions.get("s1")?.project, "my-app");
+
+	t = 2000;
+	store.applyHook({ ...base, hook_event_name: "UserPromptSubmit", prompt: "テストを直して" });
+	store.applyHook({ ...base, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "npm test" } });
+	let s = store.sessions.get("s1")!;
+	assert.equal(s.state, "running");
+	assert.equal(s.currentTool, "Bash");
+	assert.equal(s.stateSince, 2000);
+
+	store.applyHook({ ...base, hook_event_name: "Stop", last_assistant_message: "直しました" });
+	s = store.sessions.get("s1")!;
+	assert.equal(s.state, "done");
+	assert.equal(s.lastResponse, "直しました");
+	assert.equal(s.unread, true);
+	store.markRead("s1");
+	assert.equal(s.unread, false);
+});
+
+test("permission request and notifications set waiting states with a message", () => {
+	const store = new SessionStore();
+	store.applyHook({ ...base, hook_event_name: "UserPromptSubmit", prompt: "x" });
+	store.applyHook({ ...base, hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: "rm -rf build" } });
+	assert.equal(store.sessions.get("s1")?.state, "permission");
+	assert.match(store.sessions.get("s1")!.pending!, /rm -rf build/);
+
+	store.applyHook({ ...base, hook_event_name: "PostToolUse", tool_name: "Bash" });
+	assert.equal(store.sessions.get("s1")?.state, "running");
+	assert.equal(store.sessions.get("s1")?.pending, undefined);
+
+	store.applyHook({ ...base, hook_event_name: "Notification", notification_type: "agent_needs_input", message: "どちらにしますか?" });
+	assert.equal(store.sessions.get("s1")?.state, "input");
+	assert.equal(store.sessions.get("s1")?.pending, "どちらにしますか?");
+});
+
+test("idle_prompt after an unread response keeps the done state", () => {
+	const store = new SessionStore();
+	store.applyHook({ ...base, hook_event_name: "Stop", last_assistant_message: "ok" });
+	store.applyHook({ ...base, hook_event_name: "Notification", notification_type: "idle_prompt", message: "Claude is waiting for your input" });
+	assert.equal(store.sessions.get("s1")?.state, "done");
+});
+
+test("unrelated notifications and subagent hooks do not change the main state", () => {
+	const store = new SessionStore();
+	store.applyHook({ ...base, hook_event_name: "UserPromptSubmit", prompt: "x" });
+	store.applyHook({ ...base, hook_event_name: "Notification", notification_type: "auth_success", message: "ok" });
+	store.applyHook({ ...base, hook_event_name: "Stop", agent_id: "sub-1", last_assistant_message: "subagent result" });
+	const s = store.sessions.get("s1")!;
+	assert.equal(s.state, "running");
+	assert.equal(s.lastResponse, undefined);
+});
+
+test("SessionEnd removes the session and prune drops silent ones", () => {
+	let t = 0;
+	const store = new SessionStore(() => t);
+	store.applyHook({ ...base, hook_event_name: "SessionStart" });
+	store.applyHook({ session_id: "s2", hook_event_name: "SessionStart" });
+	store.applyHook({ ...base, hook_event_name: "SessionEnd", reason: "prompt_input_exit" });
+	assert.equal(store.sessions.has("s1"), false);
+	t = 10_000;
+	store.prune(5_000);
+	assert.equal(store.sessions.size, 0);
+});
+
+test("status line updates stats without touching the state", () => {
+	const store = new SessionStore();
+	store.applyHook({ ...base, hook_event_name: "UserPromptSubmit", prompt: "x" });
+	store.applyStatusLine({
+		session_id: "s1",
+		session_name: "fix-tests",
+		model: { id: "claude-opus-5-5", display_name: "Opus" },
+		cost: { total_cost_usd: 1.25, total_lines_added: 10, total_lines_removed: 2 },
+		context_window: { used_percentage: 42, total_input_tokens: 84000, total_output_tokens: 1200, context_window_size: 200000 },
+		rate_limits: { five_hour: { used_percentage: 23, resets_at: 1 }, seven_day: { used_percentage: 41 } },
+	});
+	const s = store.sessions.get("s1")!;
+	assert.equal(s.state, "running");
+	assert.equal(s.name, "fix-tests");
+	assert.equal(s.stats.costUsd, 1.25);
+	assert.equal(s.stats.contextUsedPct, 42);
+	assert.equal(s.stats.fiveHourPct, 23);
+	assert.equal(s.stats.model, "Opus");
+});
+
+test("mostUrgent prefers waiting sessions, then unread responses, then running", () => {
+	let t = 0;
+	const store = new SessionStore(() => ++t);
+	store.applyHook({ session_id: "run", hook_event_name: "UserPromptSubmit", prompt: "a" });
+	store.applyHook({ session_id: "done", hook_event_name: "Stop", last_assistant_message: "b" });
+	assert.equal(store.mostUrgent()?.id, "done");
+	store.applyHook({ session_id: "wait", hook_event_name: "Notification", notification_type: "permission_prompt", message: "allow?" });
+	assert.equal(store.mostUrgent()?.id, "wait");
+	store.applyHook({ session_id: "wait", hook_event_name: "PostToolUse" });
+	store.markRead("done");
+	// read "done" ranks below running sessions
+	assert.equal(store.mostUrgent()?.id, "wait");
+	assert.deepEqual(
+		store.list().map((s) => s.id),
+		["run", "done", "wait"],
+	);
+});
+
+test("projectName handles unix and windows paths", () => {
+	assert.equal(projectName("/a/b/proj/"), "proj");
+	assert.equal(projectName("C:\\Users\\me\\code\\elgate"), "elgate");
+	assert.equal(projectName(undefined), "claude");
+});

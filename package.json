@@ -1,0 +1,33 @@
+{
+  "name": "claude-deck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stream Deck / Stream Deck + plugin that shows Claude Code agent status and session stats",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c",
+    "watch": "rollup -c -w --watch.onEnd=\"streamdeck restart dev.elgate.claude-code\"",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "validate": "streamdeck validate dev.elgate.claude-code.sdPlugin",
+    "mock": "node scripts/mock-streamdeck.mjs",
+    "pack": "npm run build && streamdeck pack dev.elgate.claude-code.sdPlugin --output dist --force"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.7"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.10.6",
+    "@rollup/plugin-commonjs": "^29.1.0",
+    "@rollup/plugin-node-resolve": "^15.3.1",
+    "@rollup/plugin-terser": "^1.1.0",
+    "@rollup/plugin-typescript": "^12.3.1",
+    "@tsconfig/node20": "^20.1.11",
+    "@types/node": "~24.1.0",
+    "rollup": "^4.70.0",
+    "tslib": "^2.9.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

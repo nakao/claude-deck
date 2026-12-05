@@ -1,0 +1,11 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/layout.json",
+	"id": "claude-dial",
+	"items": [
+		{ "key": "title", "type": "text", "rect": [16, 6, 168, 22], "font": { "size": 15, "weight": 600 }, "alignment": "left" },
+		{ "key": "icon", "type": "pixmap", "rect": [16, 34, 44, 44] },
+		{ "key": "value", "type": "text", "rect": [68, 30, 116, 34], "font": { "size": 26, "weight": 700 }, "alignment": "right" },
+		{ "key": "sub", "type": "text", "rect": [68, 64, 116, 18], "font": { "size": 12, "weight": 400 }, "alignment": "right", "color": "#b0b0b0" },
+		{ "key": "indicator", "type": "bar", "rect": [16, 86, 168, 8], "value": 0, "subtype": 4, "border_w": 0, "bar_bg_c": "#333333", "bar_fill_c": "#3fb950" }
+	]
+}
