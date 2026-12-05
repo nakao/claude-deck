@@ -10,7 +10,7 @@ import {
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
-import { changed, decide, forget, matches, openViewer, store } from "../context";
+import { changed, decide, forget, matches, openViewer, resolveSession, store } from "../context";
 import { fit, formatElapsed, nextMetric, pctColor, type StatMetric, STATE_STYLE, stateIconSvg, statValue, svgUrl } from "../render";
 import type { Session } from "../store";
 
@@ -98,6 +98,7 @@ export class SessionDialAction extends SingletonAction<Settings> {
 	private session(settings: Settings): Session | undefined {
 		const pinned = settings.sessionId ? store.sessions.get(settings.sessionId) : undefined;
 		if (pinned) return pinned;
+		if (settings.slot === "all") return resolveSession(settings);
 		if (!settings.match?.trim() && slotNumber(settings)) return store.list()[slotNumber(settings)! - 1];
 		const pool = settings.match?.trim() ? store.list().filter((x) => matches(x, settings.match!)) : store.list();
 		// follow a session that can be answered right now, else the one that needs attention most
@@ -112,7 +113,7 @@ export class SessionDialAction extends SingletonAction<Settings> {
 		const s = this.session(settings);
 		const metric = settings.metric ?? "context";
 		const v = statValue(s, metric);
-		const pinned = (!!settings.sessionId && store.sessions.has(settings.sessionId)) || (!settings.match?.trim() && !!slotNumber(settings));
+		const pinned = (!!settings.sessionId && store.sessions.has(settings.sessionId)) || settings.slot === "all" || (!settings.match?.trim() && !!slotNumber(settings));
 		const state = s ? STATE_STYLE[s.state] : undefined;
 		const elapsed = s && (s.state === "running" || s.state === "permission" || s.state === "input") ? ` ${formatElapsed(Date.now() - s.stateSince)}` : "";
 		const feedback = {

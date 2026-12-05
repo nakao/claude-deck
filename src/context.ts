@@ -1,5 +1,6 @@
 import streamDeck from "@elgato/streamdeck";
 
+import { aggregateSessions, ALL_ID } from "./aggregate";
 import { type Decision, PermissionBroker } from "./permissions";
 import { DEFAULT_PORT } from "./server";
 import { type Session, SessionStore } from "./store";
@@ -45,20 +46,26 @@ export function matches(s: Session, text: string): boolean {
 
 export function resolveSession(t: Target | undefined): Session | undefined {
 	const match = t?.match?.trim();
-	if (match) return store.mostUrgent(store.list().filter((s) => matches(s, match)));
 	const slot = t?.slot;
+	if (slot === "all") {
+		const pool = store.list().filter((s) => !match || matches(s, match));
+		return pool.length ? aggregateSessions(pool) : undefined;
+	}
+	if (match) return store.mostUrgent(store.list().filter((s) => matches(s, match)));
 	if (!slot || slot === "auto") return store.mostUrgent();
 	const n = Number(slot);
 	return Number.isInteger(n) && n > 0 ? store.list()[n - 1] : store.mostUrgent();
 }
 
 export function slotLabel(t: Target | undefined): string | undefined {
+	if (t?.slot === "all") return "全体";
 	if (t?.match?.trim()) return `"${t.match.trim()}"`;
 	return !t?.slot || t.slot === "auto" ? undefined : `slot ${t.slot}`;
 }
 
 /** Opens the response viewer for a session (or the dashboard) in the default browser, and marks it read. */
 export async function openViewer(s: Session | undefined): Promise<void> {
+	if (s?.id === ALL_ID) s = undefined; // the totals have no page of their own: open the dashboard
 	const url = s ? `http://127.0.0.1:${PORT}/s/${encodeURIComponent(s.id)}` : `http://127.0.0.1:${PORT}/`;
 	if (s) store.markRead(s.id);
 	await streamDeck.system.openUrl(url);

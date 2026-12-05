@@ -1,4 +1,5 @@
 import type { AgentState, Session } from "./store";
+import { ALL_ID } from "./aggregate";
 
 export const STATE_STYLE: Record<AgentState, { bg: string; fg: string; label: string; short: string }> = {
 	idle: { bg: "#2b2b2b", fg: "#bdbdbd", label: "待機中", short: "IDLE" },
@@ -92,12 +93,13 @@ export function statValue(s: Session | undefined, metric: StatMetric): { label: 
 		case "cost":
 			return { label: "Cost", value: formatCost(st.costUsd) };
 		case "context":
-			return { label: "Context", value: formatPct(st.contextUsedPct), pct: st.contextUsedPct };
+			return { label: s?.id === ALL_ID ? "Context max" : "Context", value: formatPct(st.contextUsedPct), pct: st.contextUsedPct };
 		case "fiveHour":
 			return { label: "5h limit", value: formatPct(st.fiveHourPct), pct: st.fiveHourPct };
 		case "sevenDay":
 			return { label: "7d limit", value: formatPct(st.sevenDayPct), pct: st.sevenDayPct };
 		case "tokens":
+			if (s?.id === ALL_ID) return { label: "Tokens", value: formatTokens(st.inputTokens) };
 			// tokens currently in the context window / window size (same meaning for status line and transcript)
 			return {
 				label: "Context tokens",
@@ -107,7 +109,7 @@ export function statValue(s: Session | undefined, metric: StatMetric): { label: 
 		case "lines":
 			return { label: "Lines +/-", value: st.linesAdded === undefined ? "–" : `+${st.linesAdded}/-${st.linesRemoved ?? 0}` };
 		case "duration":
-			return { label: "Duration", value: st.durationMs === undefined ? "–" : formatElapsed(st.durationMs) };
+			return { label: s?.id === ALL_ID ? "Total time" : "Duration", value: st.durationMs === undefined ? "–" : formatElapsed(st.durationMs) };
 	}
 }
 
