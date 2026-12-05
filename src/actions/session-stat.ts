@@ -1,7 +1,7 @@
-import { action, type KeyAction, type KeyDownEvent, SingletonAction, type WillAppearEvent, type WillDisappearEvent } from "@elgato/streamdeck";
+import { action, type KeyAction, type KeyDownEvent, type DidReceiveSettingsEvent, SingletonAction, type WillAppearEvent, type WillDisappearEvent } from "@elgato/streamdeck";
 
 import { changed, forget, resolveSession, store } from "../context";
-import { STAT_METRICS, type StatMetric, statKeySvg, svgUrl } from "../render";
+import { nextMetric, type StatMetric, statKeySvg, svgUrl } from "../render";
 
 type Settings = { slot?: string; metric?: StatMetric };
 
@@ -23,14 +23,18 @@ export class SessionStatAction extends SingletonAction<Settings> {
 		if (ev.action.isKey()) await this.render(ev.action, ev.payload.settings);
 	}
 
+	/** Settings changed in the property inspector: redraw right away (also while Claude is idle). */
+	override async onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): Promise<void> {
+		if (ev.action.isKey()) await this.render(ev.action, ev.payload.settings);
+	}
+
 	override onWillDisappear(ev: WillDisappearEvent<Settings>): void {
 		forget(ev.action.id);
 	}
 
 	override async onKeyDown(ev: KeyDownEvent<Settings>): Promise<void> {
 		const settings = ev.payload.settings;
-		const i = STAT_METRICS.indexOf(settings.metric ?? "cost");
-		settings.metric = STAT_METRICS[(i + 1) % STAT_METRICS.length];
+		settings.metric = nextMetric(resolveSession(settings.slot), settings.metric ?? "cost", 1);
 		await ev.action.setSettings(settings);
 		await this.render(ev.action, settings);
 	}

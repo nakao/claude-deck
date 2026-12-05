@@ -10,7 +10,7 @@ import {
 } from "@elgato/streamdeck";
 
 import { changed, decide, forget, openViewer, store } from "../context";
-import { fit, formatElapsed, pctColor, STAT_METRICS, type StatMetric, STATE_STYLE, stateIconSvg, statValue, svgUrl } from "../render";
+import { fit, formatElapsed, nextMetric, pctColor, type StatMetric, STATE_STYLE, stateIconSvg, statValue, svgUrl } from "../render";
 import type { Session } from "../store";
 
 type Settings = { sessionId?: string; metric?: StatMetric };
@@ -48,9 +48,7 @@ export class SessionDialAction extends SingletonAction<Settings> {
 
 	override async onDialRotate(ev: DialRotateEvent<Settings>): Promise<void> {
 		const settings = ev.payload.settings;
-		const n = STAT_METRICS.length;
-		const i = STAT_METRICS.indexOf(settings.metric ?? "context");
-		settings.metric = STAT_METRICS[(((i + ev.payload.ticks) % n) + n) % n];
+		settings.metric = nextMetric(this.session(settings), settings.metric ?? "context", ev.payload.ticks);
 		await ev.action.setSettings(settings);
 		await this.render(ev.action, settings);
 	}

@@ -123,3 +123,15 @@ test("permission mode is tracked from hooks", () => {
 	store.applyHook({ session_id: "m", hook_event_name: "UserPromptSubmit", prompt: "x", permission_mode: "auto" });
 	assert.equal(store.sessions.get("m")?.permissionMode, "auto");
 });
+
+test("metric cycling skips metrics without data", async () => {
+	const { nextMetric } = await import("../src/render");
+	const store = new SessionStore();
+	store.applyHook({ session_id: "d", hook_event_name: "SessionStart" });
+	store.applyTranscriptStats("d", { costUsd: 1, contextUsedPct: 10, inputTokens: 100000, contextWindowSize: 1000000 });
+	const s = store.sessions.get("d")!;
+	assert.equal(nextMetric(s, "cost", 1), "context");
+	assert.equal(nextMetric(s, "context", 1), "tokens");
+	assert.equal(nextMetric(s, "tokens", 1), "cost"); // 5h / 7d / lines / duration are skipped
+	assert.equal(nextMetric(s, "cost", -1), "tokens");
+});

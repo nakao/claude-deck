@@ -43,6 +43,7 @@ export type TranscriptTotals = {
 	inputTokens: number;
 	outputTokens: number;
 	contextTokens?: number;
+	lastOutputTokens?: number;
 	contextWindowSize?: number;
 	contextUsedPct?: number;
 };
@@ -124,6 +125,7 @@ export class TranscriptReader {
 		const t: TranscriptTotals = { model: last?.model, costUsd: cost, inputTokens: input, outputTokens: output };
 		if (last) {
 			const u = last.usage;
+			t.lastOutputTokens = u.output_tokens ?? 0;
 			t.contextTokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
 			t.contextWindowSize = priceFor(last.model)?.context ?? 200_000;
 			if (t.contextTokens > t.contextWindowSize) t.contextWindowSize = 1_000_000;
@@ -144,8 +146,9 @@ export function toStats(t: TranscriptTotals): Partial<SessionStats> {
 	return {
 		model: modelDisplayName(t.model),
 		costUsd: t.costUsd,
+		// same meaning as the status line's context_window.total_input_tokens: tokens currently in context
 		inputTokens: t.contextTokens,
-		outputTokens: t.outputTokens,
+		outputTokens: t.lastOutputTokens,
 		contextUsedPct: t.contextUsedPct,
 		contextWindowSize: t.contextWindowSize,
 	};

@@ -98,12 +98,33 @@ export function statValue(s: Session | undefined, metric: StatMetric): { label: 
 		case "sevenDay":
 			return { label: "7d limit", value: formatPct(st.sevenDayPct), pct: st.sevenDayPct };
 		case "tokens":
-			return { label: "Tokens in/out", value: `${formatTokens(st.inputTokens)}/${formatTokens(st.outputTokens)}` };
+			// tokens currently in the context window / window size (same meaning for status line and transcript)
+			return {
+				label: "Context tokens",
+				value: st.inputTokens === undefined ? "–" : `${formatTokens(st.inputTokens)}/${formatTokens(st.contextWindowSize)}`,
+				pct: st.contextUsedPct,
+			};
 		case "lines":
 			return { label: "Lines +/-", value: st.linesAdded === undefined ? "–" : `+${st.linesAdded}/-${st.linesRemoved ?? 0}` };
 		case "duration":
 			return { label: "Duration", value: st.durationMs === undefined ? "–" : formatElapsed(st.durationMs) };
 	}
+}
+
+/** Metrics that have data for this session (desktop app sessions have no rate limits / lines / duration). */
+export function availableMetrics(s: Session | undefined): StatMetric[] {
+	if (!s) return STAT_METRICS;
+	const list = STAT_METRICS.filter((m) => statValue(s, m).value !== "–");
+	return list.length ? list : STAT_METRICS;
+}
+
+/** Next metric when cycling, skipping ones without data. */
+export function nextMetric(s: Session | undefined, current: StatMetric, step: number): StatMetric {
+	const list = availableMetrics(s);
+	const i = list.indexOf(current);
+	const n = list.length;
+	if (i < 0) return list[step > 0 ? 0 : n - 1];
+	return list[(((i + step) % n) + n) % n];
 }
 
 export function pctColor(p?: number): string {

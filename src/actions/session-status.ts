@@ -1,4 +1,4 @@
-import { action, type KeyAction, type KeyDownEvent, SingletonAction, type WillAppearEvent, type WillDisappearEvent } from "@elgato/streamdeck";
+import { action, type KeyAction, type KeyDownEvent, type DidReceiveSettingsEvent, SingletonAction, type WillAppearEvent, type WillDisappearEvent } from "@elgato/streamdeck";
 
 import { changed, forget, openViewer, resolveSession, slotLabel, store } from "../context";
 import { statusKeySvg, svgUrl } from "../render";
@@ -25,6 +25,11 @@ export class SessionStatusAction extends SingletonAction<Settings> {
 
 	override async onWillAppear(ev: WillAppearEvent<Settings>): Promise<void> {
 		forget(ev.action.id);
+		if (ev.action.isKey()) await this.render(ev.action, ev.payload.settings);
+	}
+
+	/** Settings changed in the property inspector: redraw right away (also while Claude is idle). */
+	override async onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): Promise<void> {
 		if (ev.action.isKey()) await this.render(ev.action, ev.payload.settings);
 	}
 

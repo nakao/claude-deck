@@ -36,6 +36,8 @@ test("sums usage once per message id, reads incrementally, and estimates cost/co
 	assert.equal(t.contextWindowSize, 1_000_000);
 	assert.equal(t.model, "claude-opus-5-5");
 	assert.equal(toStats(t).model, "Opus 5.5");
+	assert.equal(toStats(t).inputTokens, t.contextTokens);
+	assert.equal(toStats(t).outputTokens, 100);
 });
 
 test("transcript stats do not override a recent status line", () => {
