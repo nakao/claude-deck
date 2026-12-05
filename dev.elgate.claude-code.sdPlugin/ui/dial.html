@@ -5,9 +5,16 @@
 		<script src="https://sdpi-components.dev/releases/v4/sdpi-components.js"></script>
 	</head>
 	<body>
+		<sdpi-item label="セッション">
+			<sdpi-select setting="slot" default="auto">
+				<option value="auto">自動 (いちばん対応が必要なもの)</option>
+				<option value="1">1番目</option><option value="2">2番目</option><option value="3">3番目</option><option value="4">4番目</option>
+				<option value="5">5番目</option><option value="6">6番目</option><option value="7">7番目</option><option value="8">8番目</option>
+			</sdpi-select>
+		</sdpi-item>
 		<sdpi-item label="名前で指定">
 			<sdpi-textfield setting="match" placeholder="例: Elgate (プロジェクト名 / セッション名の一部)"></sdpi-textfield>
 		</sdpi-item>
-		<sdpi-item label="ヒント"><p style="margin:0">空欄なら全セッションが対象です。タッチストリップをタップすると、対象の中で次のセッションに切り替わります。</p></sdpi-item>
+		<sdpi-item label="ヒント"><p style="margin:0">「n番目」は開始順。「名前で指定」に入力するとそちらが優先です。タイトルの ★ は自動で選ばれている印。タッチストリップをタップすると一時的に次のセッションへ切り替わり、ここで設定を変えるとその選択は解除されます。</p></sdpi-item>
 	</body>
 </html>
