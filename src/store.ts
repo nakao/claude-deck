@@ -54,7 +54,7 @@ export type Session = {
 	/** Where the stats came from: Claude Code's status line (exact) or the transcript (estimated cost). */
 	statsSource?: "statusline" | "transcript";
 	stats: SessionStats;
-	/** A helper session the desktop app runs behind a project thread (Remote Control child). Hidden from keys and lists. */
+	/** A session the desktop app runs for a project thread (Remote Control child). Shown with a ☁ mark; the app has no link to open it. */
 	helper?: boolean;
 	/** A session of the Claude desktop app. The app ends and resumes these on its own, so SessionEnd does not remove them. */
 	desktop?: boolean;
@@ -296,6 +296,7 @@ export class SessionStore extends EventEmitter {
 	/** Session title from the transcript; the status line's session_name wins when present. */
 	setTitle(id: string, title: string | undefined): void {
 		const s = this.sessions.get(id);
+		if (s?.helper && title) title = `☁ ${title}`;
 		if (!s || !title || s.statsSource === "statusline" || s.name === title) return;
 		s.name = title;
 		this.emit("change", s);
@@ -355,7 +356,7 @@ export class SessionStore extends EventEmitter {
 
 	/** Sessions ordered by start time (stable "slots" for keys). */
 	list(): Session[] {
-		return [...this.sessions.values()].filter((s) => !s.helper).sort((a, b) => a.startedAt - b.startedAt);
+		return [...this.sessions.values()].sort((a, b) => a.startedAt - b.startedAt);
 	}
 
 	/** The session that most needs attention: waiting > unread done > running > idle, newest first. */
@@ -381,6 +382,8 @@ export class SessionStore extends EventEmitter {
 		const s = this.sessions.get(id);
 		if (!s || s.helper === helper) return;
 		s.helper = helper;
+		if (helper && s.name && !s.name.startsWith("☁")) s.name = `☁ ${s.name}`;
+		if (helper && !s.name) s.name = `☁ ${s.project}`;
 		this.emit("change", s);
 	}
 

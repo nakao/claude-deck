@@ -119,6 +119,9 @@ export async function focusClaudeApp(s: Session | undefined): Promise<void> {
 	let opened = false;
 	if (s && s.id !== ALL_ID) {
 		store.markRead(s.id);
+	}
+	// sessions run for a project thread are not shown in the app's sidebar: only bring the app forward
+	if (s && s.id !== ALL_ID && !s.helper) {
 		const local = await findDesktopSessionId(s.id).catch((e) => {
 			log.warn(`session lookup failed: ${String(e)}`);
 			return undefined;
