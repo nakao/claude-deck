@@ -78,5 +78,5 @@ export async function findDesktopSessionId(cliSessionId: string, roots = desktop
 }
 
 export function desktopSessionUrl(localId: string): string {
-	return `claude://code/needs-input?session=${encodeURIComponent(localId)}`;
+	return `claude://code/continue?session=${encodeURIComponent(localId)}`;
 }

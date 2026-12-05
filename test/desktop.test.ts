@@ -14,5 +14,5 @@ test("maps a hook session_id to the desktop app's local_ id", async () => {
 	fs.writeFileSync(path.join(dir, "local_bad.json"), "{");
 	assert.equal(await findDesktopSessionId("f5afcaf1-uuid", [root]), "local_abc");
 	assert.equal(await findDesktopSessionId("unknown", [root]), undefined);
-	assert.equal(desktopSessionUrl("local_abc"), "claude://code/needs-input?session=local_abc");
+	assert.equal(desktopSessionUrl("local_abc"), "claude://code/continue?session=local_abc");
 });
