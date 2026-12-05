@@ -2,6 +2,7 @@ import streamDeck from "@elgato/streamdeck";
 import { spawn } from "node:child_process";
 
 import { aggregateSessions, ALL_ID } from "./aggregate";
+import { desktopSessionUrl, findDesktopSessionId } from "./desktop";
 import { type Decision, PermissionBroker } from "./permissions";
 import { DEFAULT_PORT } from "./server";
 import { type Session, SessionStore } from "./store";
@@ -73,11 +74,18 @@ export async function openViewer(s: Session | undefined): Promise<void> {
 }
 
 /**
- * Brings the Claude desktop app to the front (there is no link that opens one existing Code session yet).
- * Marks the session read. Falls back to the browser viewer if the app window cannot be found.
+ * Opens the session in the Claude desktop app (Code tab) when it is a desktop session;
+ * otherwise brings the app to the front, and falls back to the browser viewer.
  */
 export async function focusClaudeApp(s: Session | undefined): Promise<void> {
-	if (s && s.id !== ALL_ID) store.markRead(s.id);
+	if (s && s.id !== ALL_ID) {
+		store.markRead(s.id);
+		const local = await findDesktopSessionId(s.id).catch(() => undefined);
+		if (local) {
+			await streamDeck.system.openUrl(desktopSessionUrl(local));
+			return;
+		}
+	}
 	const ok = await new Promise<boolean>((resolve) => {
 		let child;
 		if (process.platform === "win32") {
