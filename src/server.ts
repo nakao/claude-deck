@@ -1,6 +1,7 @@
+import crypto from "node:crypto";
 import http from "node:http";
 
-import type { Decision, PermissionBroker } from "./permissions";
+import type { PermissionBroker } from "./permissions";
 import type { HookInput, SessionStore, StatusLineInput } from "./store";
 import { applySetup, readStatus } from "./setup";
 import { setupHtml } from "./setup-page";
@@ -28,7 +29,6 @@ export type ServerOptions = {
  * - GET  /s/:id       : one session (last prompt, last response, pending request, stats)
  * - GET  /api/sessions: JSON
  * - POST /api/read/:id: mark a session as read
- * - POST /api/decide/:id?behavior=allow|deny: answer a held permission request
  * - POST /api/remove/:id: remove a session from the list
  * - GET  /setup, GET /api/setup, POST /api/setup?action=install|uninstall&statusline=0|1 : add Claude Deck to Claude Code's settings
  *
@@ -40,7 +40,16 @@ export function startServer(store: SessionStore, opts: ServerOptions): http.Serv
 
 	const server = http.createServer((req, res) => {
 		const send = (code: number, body: string, type = "application/json; charset=utf-8") => {
-			res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+			const headers: Record<string, string> = { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+			if (type.startsWith("text/html")) {
+				// Only our own inline script may run, and it may only talk to this server.
+				const nonce = crypto.randomBytes(16).toString("base64");
+				body = body.replace(/<script>/g, `<script nonce="${nonce}">`);
+				headers["Content-Security-Policy"] =
+					`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+				headers["Referrer-Policy"] = "no-referrer";
+			}
+			res.writeHead(code, headers);
 			res.end(body);
 		};
 
@@ -114,12 +123,6 @@ export function startServer(store: SessionStore, opts: ServerOptions): http.Serv
 					} catch (e) {
 						return send(500, JSON.stringify({ error: String(e) }));
 					}
-				}
-				if (url.pathname.startsWith("/api/decide/")) {
-					const behavior = url.searchParams.get("behavior") as Decision;
-					if (behavior !== "allow" && behavior !== "deny") return send(400, '{"error":"behavior must be allow or deny"}');
-					const ok = opts.permissions?.decide(decodeURIComponent(url.pathname.slice("/api/decide/".length)), behavior) ?? false;
-					return send(ok ? 200 : 409, JSON.stringify({ ok }));
 				}
 				if (url.pathname.startsWith("/api/remove/")) {
 					store.remove(decodeURIComponent(url.pathname.slice("/api/remove/".length)));

@@ -97,6 +97,14 @@ npm run build
 npx streamdeck link dev.elgate.claude-code.sdPlugin   # 開発用にリンク
 ```
 
+## セキュリティ
+
+- サーバーは 127.0.0.1 だけで待ち受け、Host ヘッダーを検査します(DNS リバインディング対策)。他のサイトからの POST は Origin で拒否し、セットアップの API は独自ヘッダーも必須です。
+- 状態ページには Content-Security-Policy を付け、自前のスクリプト以外は動かず、外部にも通信できないようにしています。
+- Claude Code への「許可」は Stream Deck のキー / ダイヤルからだけ返せます。HTTP の API では許可できないので、同じ PC の他のプログラムや Claude 自身が許可を押すことはできません。
+- プロンプト・応答・ツールの実行結果は、受け取った時点で捨てます。会話ログ (transcript) からは使用量とタイトルだけを読みます。
+- 問題を見つけたら、公開の Issue ではなく GitHub の Security タブ(Private vulnerability reporting)から知らせてください。
+
 ## 開発
 
 ```bash

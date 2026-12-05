@@ -27,8 +27,8 @@ let saveTimer: NodeJS.Timeout | undefined;
 store.on("change", () => {
 	clearTimeout(saveTimer);
 	saveTimer = setTimeout(() => {
-		fs.mkdirSync(path.dirname(stateFile), { recursive: true });
-		fs.writeFile(stateFile, JSON.stringify(store), () => undefined);
+		fs.mkdirSync(path.dirname(stateFile), { recursive: true, mode: 0o700 });
+		fs.writeFile(stateFile, JSON.stringify(store), { mode: 0o600 }, () => undefined);
 	}, 1000);
 });
 

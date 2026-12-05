@@ -124,6 +124,11 @@ const clip = (s: string | undefined): string | undefined => (s && s.length > MAX
 /**
  * In-memory store of Claude Code sessions. Emits `change` whenever anything visible changes.
  */
+/** Only read Claude Code transcripts (*.jsonl): the path comes from an HTTP request. */
+export function isTranscriptPath(p: unknown): p is string {
+	return typeof p === "string" && /\.jsonl$/i.test(p) && !p.includes("\0");
+}
+
 export class SessionStore extends EventEmitter {
 	readonly sessions = new Map<string, Session>();
 	/** Start time of sessions that ended, so a resumed session keeps its place ("n番目"). */
@@ -200,7 +205,7 @@ export class SessionStore extends EventEmitter {
 
 		const s = this.ensure(id, input.cwd);
 		s.updatedAt = this.now();
-		if (input.transcript_path) s.transcriptPath = input.transcript_path;
+		if (isTranscriptPath(input.transcript_path)) s.transcriptPath = input.transcript_path;
 		if (typeof input.permission_mode === "string") s.permissionMode = input.permission_mode;
 
 		switch (event) {
@@ -316,7 +321,7 @@ export class SessionStore extends EventEmitter {
 		s.statusLineAt = this.now();
 		s.statsSource = "statusline";
 		if (input.session_name) s.name = input.session_name;
-		if (input.transcript_path) s.transcriptPath = input.transcript_path;
+		if (isTranscriptPath(input.transcript_path)) s.transcriptPath = input.transcript_path;
 		const st = s.stats;
 		st.model = input.model?.display_name ?? input.model?.id ?? st.model;
 		st.version = input.version ?? st.version;

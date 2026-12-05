@@ -36,15 +36,16 @@ test("allow from Stream Deck answers the held hook with an allow decision", asyn
 	const pending = hook(perm("p1"));
 	await waitFor(() => !!store.sessions.get("p1")?.awaitingDecision);
 	assert.equal(store.sessions.get("p1")?.state, "permission");
-	const r = await fetch(`${base}/api/decide/p1?behavior=allow`, { method: "POST" });
-	assert.equal(r.status, 200);
+	// approving over HTTP is not possible (a local process / web page must not approve tool calls)
+	assert.equal((await fetch(`${base}/api/decide/p1?behavior=allow`, { method: "POST" })).status, 404);
+	assert.equal(permissions.decide("p1", "allow"), true);
 	const res = await pending;
 	assert.equal(res.status, 200);
 	assert.deepEqual(await res.json(), { hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow" } } });
 	assert.equal(store.sessions.get("p1")?.state, "running");
 	assert.equal(store.sessions.get("p1")?.awaitingDecision, false);
 	// nothing left to answer
-	assert.equal((await fetch(`${base}/api/decide/p1?behavior=allow`, { method: "POST" })).status, 409);
+	assert.equal(permissions.decide("p1", "allow"), false);
 });
 
 test("deny sends a deny decision with a message", async () => {
