@@ -401,6 +401,7 @@ export class SessionStore extends EventEmitter {
 			if (!s || !s.id) continue;
 			// older versions saved the last prompt / response: drop them
 			const { lastPrompt: _p, lastResponse: _r, ...rest } = s as Session & { lastPrompt?: string; lastResponse?: string };
+			if (rest.helper && rest.name && !rest.name.startsWith("☁")) rest.name = `☁ ${rest.name}`;
 			this.sessions.set(s.id, { ...rest, stats: s.stats ?? {} });
 		}
 	}
