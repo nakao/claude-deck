@@ -1,12 +1,13 @@
 import http from "node:http";
 
+import type { Decision, PermissionBroker } from "./permissions";
 import type { HookInput, SessionStore, StatusLineInput } from "./store";
 import { viewerHtml } from "./viewer";
 
 export const DEFAULT_PORT = 39217;
 const MAX_BODY = 2 * 1024 * 1024;
 
-export type ServerOptions = { port: number; host?: string; log?: (msg: string) => void };
+export type ServerOptions = { port: number; host?: string; log?: (msg: string) => void; permissions?: PermissionBroker };
 
 /**
  * Local HTTP server that receives Claude Code hook / status line events and serves the response viewer.
@@ -18,6 +19,7 @@ export type ServerOptions = { port: number; host?: string; log?: (msg: string) =
  * - GET  /s/:id       : one session (last prompt, last response, pending request, stats)
  * - GET  /api/sessions: JSON
  * - POST /api/read/:id: mark a session as read
+ * - POST /api/decide/:id?behavior=allow|deny: answer a held permission request
  * - POST /api/remove/:id: remove a session from the list
  *
  * Only listens on 127.0.0.1, rejects foreign Host headers (DNS rebinding) and cross-origin POSTs.
@@ -69,7 +71,11 @@ export function startServer(store: SessionStore, opts: ServerOptions): http.Serv
 			}
 			try {
 				if (url.pathname === "/hook") {
-					store.applyHook(body as HookInput);
+					const input = body as HookInput;
+					if (input.hook_event_name !== "PermissionRequest") opts.permissions?.onOtherEvent(input);
+					store.applyHook(input);
+					// PermissionRequest: keep the request open so it can be answered from Stream Deck.
+					if (input.hook_event_name === "PermissionRequest" && opts.permissions?.hold(input, res)) return;
 					// Empty 2xx = "no decision": Claude Code continues as if the hook was not there.
 					res.writeHead(204).end();
 					return;
@@ -78,6 +84,12 @@ export function startServer(store: SessionStore, opts: ServerOptions): http.Serv
 					store.applyStatusLine(body as StatusLineInput);
 					res.writeHead(204).end();
 					return;
+				}
+				if (url.pathname.startsWith("/api/decide/")) {
+					const behavior = url.searchParams.get("behavior") as Decision;
+					if (behavior !== "allow" && behavior !== "deny") return send(400, '{"error":"behavior must be allow or deny"}');
+					const ok = opts.permissions?.decide(decodeURIComponent(url.pathname.slice("/api/decide/".length)), behavior) ?? false;
+					return send(ok ? 200 : 409, JSON.stringify({ ok }));
 				}
 				if (url.pathname.startsWith("/api/remove/")) {
 					store.remove(decodeURIComponent(url.pathname.slice("/api/remove/".length)));

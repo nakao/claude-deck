@@ -5,8 +5,9 @@ import path from "node:path";
 
 import { SessionDialAction } from "./actions/session-dial";
 import { SessionStatAction } from "./actions/session-stat";
+import { SessionDecideAction } from "./actions/session-decide";
 import { SessionStatusAction } from "./actions/session-status";
-import { PORT, store } from "./context";
+import { permissions, PORT, store } from "./context";
 import { startServer } from "./server";
 import { TranscriptReader, toStats } from "./transcript";
 
@@ -17,6 +18,7 @@ streamDeck.logger.setLevel("info");
 const stateFile = path.join(os.tmpdir(), "claude-deck", "sessions.json");
 try {
 	store.load(JSON.parse(fs.readFileSync(stateFile, "utf8")));
+	for (const s of store.sessions.values()) s.awaitingDecision = false; // held requests do not survive a restart
 } catch {
 	/* first run */
 }
@@ -55,10 +57,11 @@ store.on("hook", (s: { id: string; transcriptPath?: string }) => {
 	);
 });
 
-startServer(store, { port: PORT, log: (m) => logger.info(m) });
+startServer(store, { port: PORT, log: (m) => logger.info(m), permissions });
 
 streamDeck.actions.registerAction(new SessionStatusAction());
 streamDeck.actions.registerAction(new SessionStatAction());
 streamDeck.actions.registerAction(new SessionDialAction());
+streamDeck.actions.registerAction(new SessionDecideAction());
 
 streamDeck.connect();

@@ -1,7 +1,7 @@
 {
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"Name": "Claude Deck",
-	"Version": "0.1.1.0",
+	"Version": "0.2.0.0",
 	"Author": "Elgate",
 	"Description": "Claude Code のエージェント状態(実行中 / 許可待ち / 応答あり)とセッション統計を Stream Deck に表示します。",
 	"Category": "Claude Deck",
@@ -41,6 +41,23 @@
 			"States": [
 				{
 					"Image": "imgs/actions/status-key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Claude 許可/拒否",
+			"UUID": "dev.elgate.claude-code.decide",
+			"Icon": "imgs/actions/decide",
+			"Tooltip": "Claude が許可を待っているときに点灯。押すと許可(または拒否)を返します。設定で許可/拒否と長押しを選べます。",
+			"PropertyInspectorPath": "ui/decide.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Image": "imgs/actions/decide-key",
 					"ShowTitle": false
 				}
 			]

@@ -1,10 +1,27 @@
 import streamDeck from "@elgato/streamdeck";
 
+import { type Decision, PermissionBroker } from "./permissions";
 import { DEFAULT_PORT } from "./server";
 import { type Session, SessionStore } from "./store";
 
 export const store = new SessionStore();
 export const PORT = Number(process.env.CLAUDE_DECK_PORT) || DEFAULT_PORT;
+
+/** How long a permission request is held for an answer from Stream Deck (default 10 minutes; 0 disables). */
+const HOLD_MS = process.env.CLAUDE_DECK_HOLD_SECONDS !== undefined ? Number(process.env.CLAUDE_DECK_HOLD_SECONDS) * 1000 : 10 * 60 * 1000;
+export const permissions = new PermissionBroker(store, () => HOLD_MS);
+
+/** The session whose permission request a decide key answers: the pinned slot if waiting, else any waiting session. */
+export function decisionTarget(slot: SlotSetting): Session | undefined {
+	const s = resolveSession(slot);
+	if (s?.awaitingDecision) return s;
+	if (slot && slot !== "auto") return s;
+	return store.list().filter((x) => x.awaitingDecision).sort((a, b) => a.stateSince - b.stateSince)[0];
+}
+
+export function decide(s: Session | undefined, behavior: Decision): boolean {
+	return !!s && permissions.decide(s.id, behavior);
+}
 
 /** "auto" = the session that most needs attention, "1".."8" = Nth session by start time. */
 export type SlotSetting = string | undefined;

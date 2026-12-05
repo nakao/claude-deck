@@ -50,7 +50,7 @@
           {
             "type": "http",
             "url": "http://127.0.0.1:39217/hook",
-            "timeout": 2
+            "timeout": 660
           }
         ]
       }

@@ -123,6 +123,27 @@ export function statKeySvg(s: Session | undefined, metric: StatMetric): string {
 	]);
 }
 
+/** Key image for the allow / deny action. Bright only while a permission request can be answered. */
+export function decideKeySvg(s: Session | undefined, decision: "allow" | "deny", blink: boolean, requireHold: boolean): string {
+	const allow = decision === "allow";
+	const label = allow ? "許可" : "拒否";
+	const active = !!s?.awaitingDecision;
+	if (!active) {
+		return keyFrame("#161616", [
+			text(72, 82, label, 34, "#4a4a4a", 800),
+			text(72, 118, requireHold ? "長押し" : "", 14, "#3a3a3a"),
+		]);
+	}
+	const base = allow ? "#1e7a3c" : "#a11d2b";
+	const detail = s!.pending ?? s!.currentTool ?? "";
+	return keyFrame(blink ? lighten(base) : base, [
+		text(72, 30, fit(s!.name ?? s!.project, 11), 15, "#ffffff", 600, 0.85),
+		text(72, 80, label, 38, "#ffffff", 800),
+		text(72, 108, fit(detail, 13), 14, "#ffffff", 500, 0.9),
+		text(72, 130, requireHold ? "長押しで実行" : "", 13, "#ffffff", 400, 0.75),
+	]);
+}
+
 /** Small square icon (48×48 in the layout) that shows the state colour, for the touch strip. */
 export function stateIconSvg(s: Session | undefined): string {
 	const st = s ? STATE_STYLE[s.state] : undefined;

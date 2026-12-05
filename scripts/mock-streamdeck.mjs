@@ -82,6 +82,7 @@ try {
 	appear("key-status", "status", "Keypad", {}, 0);
 	appear("key-cost", "stat", "Keypad", { metric: "cost" }, 1);
 	appear("key-ctx", "stat", "Keypad", { metric: "context" }, 2);
+	appear("key-allow", "decide", "Keypad", { decision: "allow" }, 3);
 	appear("dial-1", "dial", "Encoder", {}, 0);
 	await sleep(800);
 	snapshot("0-empty");
@@ -107,9 +108,18 @@ try {
 	await sleep(1200);
 	snapshot("1-running");
 
-	await hook({ ...s, hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: "git push origin main" } });
+	// the plugin holds this request until a key answers it
+	const held = fetch(`http://127.0.0.1:${httpPort}/hook`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ ...s, hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: "git push origin main" } }),
+	});
 	await sleep(1200);
 	snapshot("2-permission");
+	send({ event: "keyDown", action: `${UUID}.decide`, context: "key-allow", device: "dev1", payload: { coordinates: { column: 3, row: 0 }, isInMultiAction: false, settings: { decision: "allow" }, state: 0 } });
+	const answer = await held;
+	console.log("[mock] permission answer:", answer.status, await answer.text());
+	console.log("[mock] key feedback:", received.filter((m) => ["showOk", "showAlert"].includes(m.event)).map((m) => `${m.context}:${m.event}`));
 
 	await hook({ ...s, hook_event_name: "PostToolUse", tool_name: "Bash" });
 	await hook({ ...s, hook_event_name: "Stop", last_assistant_message: "## 完了\n\nテストを修正しました。\n\n```bash\nnpm test\n```\nすべて通過しています。" });

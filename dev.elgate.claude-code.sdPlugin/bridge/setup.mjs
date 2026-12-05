@@ -44,7 +44,9 @@ for (const ev of Object.keys(settings.hooks)) {
 }
 if (!uninstall) {
 	for (const ev of EVENTS) {
-		(settings.hooks[ev] ??= []).push({ hooks: [{ type: "http", url: hookUrl, timeout: 2 }] });
+		// PermissionRequest is held open by the plugin until you answer from Stream Deck (up to 10 minutes).
+		const timeout = ev === "PermissionRequest" ? 660 : 2;
+		(settings.hooks[ev] ??= []).push({ hooks: [{ type: "http", url: hookUrl, timeout }] });
 	}
 }
 if (!Object.keys(settings.hooks).length) delete settings.hooks;

@@ -47,6 +47,8 @@ export type Session = {
 	pending?: string;
 	currentTool?: string;
 	transcriptPath?: string;
+	/** True while a PermissionRequest is held open by the plugin and can be answered from Stream Deck. */
+	awaitingDecision?: boolean;
 	/** Last time the status line bridge sent stats (status line data wins over transcript estimates). */
 	statusLineAt?: number;
 	/** Where the stats came from: Claude Code's status line (exact) or the transcript (estimated cost). */
@@ -253,6 +255,25 @@ export class SessionStore extends EventEmitter {
 		if (s.statusLineAt !== undefined && this.now() - s.statusLineAt < 5 * 60 * 1000) return;
 		for (const [k, v] of Object.entries(stats)) if (v !== undefined) (s.stats as Record<string, unknown>)[k] = v;
 		s.statsSource = "transcript";
+		this.emit("change", s);
+	}
+
+	setAwaitingDecision(id: string, waiting: boolean): void {
+		const s = this.sessions.get(id);
+		if (s && !!s.awaitingDecision !== waiting) {
+			s.awaitingDecision = waiting;
+			this.emit("change", s);
+		}
+	}
+
+	/** After the user answered a permission request from Stream Deck. */
+	resolvePermission(id: string, state: AgentState): void {
+		const s = this.sessions.get(id);
+		if (!s) return;
+		this.setState(s, state);
+		s.pending = undefined;
+		s.unread = false;
+		s.updatedAt = this.now();
 		this.emit("change", s);
 	}
 
