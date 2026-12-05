@@ -171,3 +171,14 @@ test("helper sessions are hidden from keys and lists", () => {
 	assert.deepEqual(store.list().map((s) => s.id), ["a"]);
 	assert.equal(store.mostUrgent()?.id, "a");
 });
+
+test("desktop sessions stay listed after SessionEnd", () => {
+	const store = new SessionStore();
+	store.applyHook({ session_id: "d", hook_event_name: "UserPromptSubmit" });
+	store.setDesktop("d");
+	store.applyHook({ session_id: "d", hook_event_name: "SessionEnd" });
+	assert.equal(store.list()[0]?.state, "idle");
+	store.applyHook({ session_id: "t", hook_event_name: "SessionStart" });
+	store.applyHook({ session_id: "t", hook_event_name: "SessionEnd" });
+	assert.deepEqual(store.list().map((s) => s.id), ["d"]);
+});

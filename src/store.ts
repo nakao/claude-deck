@@ -56,6 +56,8 @@ export type Session = {
 	stats: SessionStats;
 	/** A helper session the desktop app runs behind a project thread (Remote Control child). Hidden from keys and lists. */
 	helper?: boolean;
+	/** A session of the Claude desktop app. The app ends and resumes these on its own, so SessionEnd does not remove them. */
+	desktop?: boolean;
 };
 
 /** JSON body that Claude Code posts to an HTTP hook. Only the fields we use are typed. */
@@ -180,6 +182,15 @@ export class SessionStore extends EventEmitter {
 
 		if (event === "SessionEnd") {
 			const s = this.sessions.get(id);
+			if (s?.desktop) {
+				// still listed in the app's sidebar: keep it, just idle
+				this.setState(s, s.state === "done" && s.unread ? "done" : "idle");
+				s.pending = undefined;
+				s.currentTool = undefined;
+				s.updatedAt = this.now();
+				this.emit("change", s);
+				return s;
+			}
 			// The desktop app ends and resumes the same session id (e.g. when it is idle); keep its place in the order.
 			if (s) this.firstSeen.set(id, s.startedAt);
 			this.sessions.delete(id);
@@ -371,6 +382,11 @@ export class SessionStore extends EventEmitter {
 		if (!s || s.helper === helper) return;
 		s.helper = helper;
 		this.emit("change", s);
+	}
+
+	setDesktop(id: string): void {
+		const s = this.sessions.get(id);
+		if (s) s.desktop = true;
 	}
 
 	toJSON(): Session[] {

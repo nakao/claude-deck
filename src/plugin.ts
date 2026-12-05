@@ -46,6 +46,7 @@ store.on("hook", (s: { id: string }) => {
 	checked.add(s.id);
 	void findDesktopSession(s.id)
 		.then((d) => {
+			if (d) store.setDesktop(s.id);
 			if (d?.helper) store.setHelper(s.id, true);
 			else if (!d) setTimeout(() => checked.delete(s.id), 60_000); // the app may write its file a little later
 		})
