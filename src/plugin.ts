@@ -8,6 +8,7 @@ import { SessionStatAction } from "./actions/session-stat";
 import { SessionDecideAction } from "./actions/session-decide";
 import { SessionStatusAction } from "./actions/session-status";
 import { permissions, PORT, store } from "./context";
+import { findDesktopSession } from "./desktop";
 import { startServer } from "./server";
 import { TranscriptReader, toStats } from "./transcript";
 
@@ -38,6 +39,19 @@ store.prune(12 * 60 * 60 * 1000);
 // Stats from the transcript (works without a status line, e.g. in the Claude desktop app).
 const transcripts = new TranscriptReader();
 const pending = new Map<string, NodeJS.Timeout>();
+// Hide helper sessions that the desktop app runs behind project threads (they have no place in its sidebar).
+const checked = new Set<string>();
+store.on("hook", (s: { id: string }) => {
+	if (checked.has(s.id)) return;
+	checked.add(s.id);
+	void findDesktopSession(s.id)
+		.then((d) => {
+			if (d?.helper) store.setHelper(s.id, true);
+			else if (!d) setTimeout(() => checked.delete(s.id), 60_000); // the app may write its file a little later
+		})
+		.catch(() => undefined);
+});
+
 store.on("hook", (s: { id: string; transcriptPath?: string }) => {
 	if (!s.transcriptPath) return;
 	clearTimeout(pending.get(s.id));

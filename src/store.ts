@@ -54,6 +54,8 @@ export type Session = {
 	/** Where the stats came from: Claude Code's status line (exact) or the transcript (estimated cost). */
 	statsSource?: "statusline" | "transcript";
 	stats: SessionStats;
+	/** A helper session the desktop app runs behind a project thread (Remote Control child). Hidden from keys and lists. */
+	helper?: boolean;
 };
 
 /** JSON body that Claude Code posts to an HTTP hook. Only the fields we use are typed. */
@@ -342,11 +344,11 @@ export class SessionStore extends EventEmitter {
 
 	/** Sessions ordered by start time (stable "slots" for keys). */
 	list(): Session[] {
-		return [...this.sessions.values()].sort((a, b) => a.startedAt - b.startedAt);
+		return [...this.sessions.values()].filter((s) => !s.helper).sort((a, b) => a.startedAt - b.startedAt);
 	}
 
 	/** The session that most needs attention: waiting > unread done > running > idle, newest first. */
-	mostUrgent(among: Session[] = [...this.sessions.values()]): Session | undefined {
+	mostUrgent(among: Session[] = this.list()): Session | undefined {
 		const score = (s: Session) => PRIORITY[s.state] + (s.unread ? 5 : 0) - (s.state === "done" && !s.unread ? 15 : 0);
 		return [...among].sort((a, b) => score(b) - score(a) || b.updatedAt - a.updatedAt)[0];
 	}
@@ -364,8 +366,15 @@ export class SessionStore extends EventEmitter {
 		if (changed) this.emit("change", undefined);
 	}
 
+	setHelper(id: string, helper: boolean): void {
+		const s = this.sessions.get(id);
+		if (!s || s.helper === helper) return;
+		s.helper = helper;
+		this.emit("change", s);
+	}
+
 	toJSON(): Session[] {
-		return this.list();
+		return [...this.sessions.values()];
 	}
 
 	load(sessions: Session[]): void {

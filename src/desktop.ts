@@ -8,7 +8,8 @@ import path from "node:path";
  * The desktop app keeps one JSON file per Code session (claude-code-sessions/…/local_*.json) whose
  * cliSessionId is the hook's session_id. This layout is internal to the app and may change.
  */
-const cache = new Map<string, string>();
+export type DesktopSession = { localId: string; helper: boolean };
+const cache = new Map<string, DesktopSession>();
 
 export function desktopRoots(): string[] {
 	const home = os.homedir();
@@ -59,6 +60,11 @@ async function findFiles(dir: string, depth: number, out: string[]): Promise<voi
 
 /** Returns the desktop app's session id ("local_…") for a hook session_id, or undefined (e.g. terminal sessions). */
 export async function findDesktopSessionId(cliSessionId: string, roots = desktopRoots()): Promise<string | undefined> {
+	return (await findDesktopSession(cliSessionId, roots))?.localId;
+}
+
+/** Desktop app info for a hook session_id: its "local_…" id and whether it is a helper run behind a project thread. */
+export async function findDesktopSession(cliSessionId: string, roots = desktopRoots()): Promise<DesktopSession | undefined> {
 	const hit = cache.get(cliSessionId);
 	if (hit) return hit;
 	const dirs: string[] = [];
@@ -67,9 +73,15 @@ export async function findDesktopSessionId(cliSessionId: string, roots = desktop
 	for (const d of dirs) await findFiles(d, 4, files);
 	for (const f of files) {
 		try {
-			const j = JSON.parse(await fs.readFile(f, "utf8")) as { cliSessionId?: string; sessionId?: string };
-			const local = j.sessionId ?? path.basename(f, ".json");
-			if (j.cliSessionId) cache.set(j.cliSessionId, local);
+			const j = JSON.parse(await fs.readFile(f, "utf8")) as {
+				cliSessionId?: string;
+				sessionId?: string;
+				rcChild?: boolean;
+				remoteControlSpawn?: { projectThreadChild?: boolean };
+			};
+			const localId = j.sessionId ?? path.basename(f, ".json");
+			const helper = j.rcChild === true || j.remoteControlSpawn?.projectThreadChild === true;
+			if (j.cliSessionId) cache.set(j.cliSessionId, { localId, helper });
 		} catch {
 			/* skip unreadable files */
 		}

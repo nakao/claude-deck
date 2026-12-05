@@ -162,3 +162,12 @@ test("a resumed session keeps its original order", () => {
 	store.applyHook({ session_id: "a", hook_event_name: "SessionStart" });
 	assert.deepEqual(store.list().map((s) => s.id), ["a", "b"]);
 });
+
+test("helper sessions are hidden from keys and lists", () => {
+	const store = new SessionStore();
+	store.applyHook({ session_id: "a", hook_event_name: "SessionStart" });
+	store.applyHook({ session_id: "rc", hook_event_name: "PermissionRequest", tool_name: "Bash" });
+	store.setHelper("rc", true);
+	assert.deepEqual(store.list().map((s) => s.id), ["a"]);
+	assert.equal(store.mostUrgent()?.id, "a");
+});
