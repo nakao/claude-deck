@@ -73,38 +73,65 @@ export async function openViewer(s: Session | undefined): Promise<void> {
 	await streamDeck.system.openUrl(url);
 }
 
+const log = streamDeck.logger.createScope("open");
+
+function run(cmd: string, args: string[]): Promise<number | null> {
+	return new Promise((resolve) => {
+		const child = spawn(cmd, args, { windowsHide: true, stdio: "ignore" });
+		child.on("error", (e) => {
+			log.warn(`${cmd} failed: ${String(e)}`);
+			resolve(null);
+		});
+		child.on("exit", (code) => resolve(code));
+	});
+}
+
+/** Opens a custom-scheme URL (claude://…) with the OS handler. */
+async function openWithOs(url: string): Promise<boolean> {
+	if (process.platform === "win32") return (await run("rundll32.exe", ["url.dll,FileProtocolHandler", url])) === 0;
+	if (process.platform === "darwin") return (await run("open", [url])) === 0;
+	return (await run("xdg-open", [url])) === 0;
+}
+
+/** Brings the Claude desktop app window to the front. */
+async function bringAppToFront(): Promise<boolean> {
+	if (process.platform === "win32") {
+		const script = [
+			"$p = Get-Process -Name claude -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1",
+			"if (-not $p) { exit 1 }",
+			"Add-Type -Namespace ClaudeDeck -Name W -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(IntPtr h,int c); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr h);'",
+			"if ([ClaudeDeck.W]::IsIconic($p.MainWindowHandle)) { [ClaudeDeck.W]::ShowWindowAsync($p.MainWindowHandle, 9) | Out-Null }",
+			"(New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null",
+			"[ClaudeDeck.W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null",
+		].join("; ");
+		const code = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")]);
+		return code === 0;
+	}
+	if (process.platform === "darwin") return (await run("open", ["-a", "Claude"])) === 0;
+	return false;
+}
+
 /**
- * Opens the session in the Claude desktop app (Code tab) when it is a desktop session;
- * otherwise brings the app to the front, and falls back to the browser viewer.
+ * Opens the session in the Claude desktop app (Code tab) when it is a desktop session,
+ * and brings the app to the front. Falls back to the browser page when the app is not found.
  */
 export async function focusClaudeApp(s: Session | undefined): Promise<void> {
+	let opened = false;
 	if (s && s.id !== ALL_ID) {
 		store.markRead(s.id);
-		const local = await findDesktopSessionId(s.id).catch(() => undefined);
+		const local = await findDesktopSessionId(s.id).catch((e) => {
+			log.warn(`session lookup failed: ${String(e)}`);
+			return undefined;
+		});
+		log.info(`session ${s.id} -> ${local ?? "not a desktop session"}`);
 		if (local) {
-			await streamDeck.system.openUrl(desktopSessionUrl(local));
-			return;
+			opened = await openWithOs(desktopSessionUrl(local));
+			log.info(`open ${desktopSessionUrl(local)}: ${opened}`);
 		}
 	}
-	const ok = await new Promise<boolean>((resolve) => {
-		let child;
-		if (process.platform === "win32") {
-			const script = [
-				"$p = Get-Process -Name claude -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1",
-				"if (-not $p) { exit 1 }",
-				"Add-Type -Namespace ClaudeDeck -Name W -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(IntPtr h,int c); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr h);'",
-				"if ([ClaudeDeck.W]::IsIconic($p.MainWindowHandle)) { [ClaudeDeck.W]::ShowWindowAsync($p.MainWindowHandle, 9) | Out-Null }",
-				"(New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null",
-				"[ClaudeDeck.W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null",
-			].join("; ");
-			child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { windowsHide: true, stdio: "ignore" });
-		} else if (process.platform === "darwin") {
-			child = spawn("open", ["-a", "Claude"], { stdio: "ignore" });
-		} else return resolve(false);
-		child.on("error", () => resolve(false));
-		child.on("exit", (code) => resolve(code === 0));
-	});
-	if (!ok) await openViewer(s);
+	const front = await bringAppToFront();
+	log.info(`bring to front: ${front}`);
+	if (!opened && !front) await openViewer(s);
 }
 
 /** Avoids re-sending identical images to Stream Deck (each send costs a websocket round trip). */

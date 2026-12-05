@@ -1,3 +1,4 @@
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -14,7 +15,14 @@ export function desktopRoots(): string[] {
 	if (process.platform === "win32") {
 		const local = process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local");
 		const roaming = process.env.APPDATA ?? path.join(home, "AppData", "Roaming");
-		return [path.join(local, "Claude-Data"), path.join(local, "Packages"), path.join(roaming, "Claude")];
+		const roots = [path.join(local, "Claude-Data"), path.join(roaming, "Claude")];
+		// Microsoft Store install: app data is virtualized under Packages\<package>\LocalCache\Roaming\Claude
+		try {
+			for (const d of fsSync.readdirSync(path.join(local, "Packages"))) if (/claude|anthropic/i.test(d)) roots.push(path.join(local, "Packages", d, "LocalCache"));
+		} catch {
+			/* no Packages folder */
+		}
+		return roots;
 	}
 	if (process.platform === "darwin") return [path.join(home, "Library", "Application Support", "Claude")];
 	return [path.join(home, ".config", "Claude")];
