@@ -49,7 +49,10 @@ store.on("hook", (s: { id: string; transcriptPath?: string }) => {
 			if (!session?.transcriptPath) return;
 			try {
 				const t = transcripts.read(session.transcriptPath);
-				if (t) store.applyTranscriptStats(s.id, toStats(t));
+				if (t) {
+					store.setTitle(s.id, t.title);
+					store.applyTranscriptStats(s.id, toStats(t));
+				}
 			} catch (e) {
 				logger.warn(`transcript read failed: ${String(e)}`);
 			}

@@ -3,7 +3,7 @@ import { action, type KeyAction, type KeyDownEvent, type DidReceiveSettingsEvent
 import { changed, forget, resolveSession, store } from "../context";
 import { nextMetric, type StatMetric, statKeySvg, svgUrl } from "../render";
 
-type Settings = { slot?: string; metric?: StatMetric };
+type Settings = { slot?: string; match?: string; metric?: StatMetric };
 
 /**
  * Key that shows one statistic (cost, context %, rate limits, tokens…) of a Claude Code session.
@@ -34,13 +34,13 @@ export class SessionStatAction extends SingletonAction<Settings> {
 
 	override async onKeyDown(ev: KeyDownEvent<Settings>): Promise<void> {
 		const settings = ev.payload.settings;
-		settings.metric = nextMetric(resolveSession(settings.slot), settings.metric ?? "cost", 1);
+		settings.metric = nextMetric(resolveSession(settings), settings.metric ?? "cost", 1);
 		await ev.action.setSettings(settings);
 		await this.render(ev.action, settings);
 	}
 
 	private async render(a: KeyAction<Settings>, settings: Settings): Promise<void> {
-		const img = svgUrl(statKeySvg(resolveSession(settings.slot), settings.metric ?? "cost"));
+		const img = svgUrl(statKeySvg(resolveSession(settings), settings.metric ?? "cost"));
 		if (changed(a.id + ":img", img)) await a.setImage(img);
 	}
 }

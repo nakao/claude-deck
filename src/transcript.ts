@@ -38,6 +38,8 @@ export function priceFor(model?: string): Price | undefined {
 type Usage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
 
 export type TranscriptTotals = {
+	/** Session title (custom name from /rename, or the AI-generated title), when the transcript has one. */
+	title?: string;
 	model?: string;
 	costUsd: number;
 	inputTokens: number;
@@ -50,7 +52,7 @@ export type TranscriptTotals = {
 
 /** Incremental reader: remembers how far each transcript was read, and per-message usage (streamed entries repeat ids). */
 export class TranscriptReader {
-	private state = new Map<string, { offset: number; rest: string; byId: Map<string, { model?: string; usage: Usage; sidechain: boolean }>; last?: { model?: string; usage: Usage } }>();
+	private state = new Map<string, { offset: number; rest: string; byId: Map<string, { model?: string; usage: Usage; sidechain: boolean }>; last?: { model?: string; usage: Usage }; title?: string; customTitle?: string }>();
 
 	read(path: string): TranscriptTotals | undefined {
 		let st = this.state.get(path);
@@ -89,6 +91,16 @@ export class TranscriptReader {
 	}
 
 	private ingest(st: NonNullable<ReturnType<typeof this.state.get>>, line: string): void {
+		if (line.includes('"custom-title"') || line.includes('"ai-title"') || line.includes('"summary"')) {
+			try {
+				const t = JSON.parse(line) as { type?: string; customTitle?: string; aiTitle?: string; title?: string; summary?: string };
+				if (t.type === "custom-title" && t.customTitle) st.customTitle = t.customTitle;
+				else if (t.type === "ai-title" && (t.aiTitle ?? t.title)) st.title = t.aiTitle ?? t.title;
+				else if (t.type === "summary" && t.summary && !st.title) st.title = t.summary;
+			} catch {
+				/* ignore */
+			}
+		}
 		if (!line.includes('"usage"')) return;
 		let e: { type?: string; isSidechain?: boolean; requestId?: string; uuid?: string; message?: { id?: string; model?: string; usage?: Usage } };
 		try {
@@ -122,7 +134,7 @@ export class TranscriptReader {
 			}
 		}
 		const last = st.last;
-		const t: TranscriptTotals = { model: last?.model, costUsd: cost, inputTokens: input, outputTokens: output };
+		const t: TranscriptTotals = { title: st.customTitle ?? st.title, model: last?.model, costUsd: cost, inputTokens: input, outputTokens: output };
 		if (last) {
 			const u = last.usage;
 			t.lastOutputTokens = u.output_tokens ?? 0;

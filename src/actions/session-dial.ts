@@ -3,17 +3,18 @@ import {
 	type DialAction,
 	type DialDownEvent,
 	type DialRotateEvent,
+	type DidReceiveSettingsEvent,
 	SingletonAction,
 	type TouchTapEvent,
 	type WillAppearEvent,
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
-import { changed, decide, forget, openViewer, store } from "../context";
+import { changed, decide, forget, matches, openViewer, store } from "../context";
 import { fit, formatElapsed, nextMetric, pctColor, type StatMetric, STATE_STYLE, stateIconSvg, statValue, svgUrl } from "../render";
 import type { Session } from "../store";
 
-type Settings = { sessionId?: string; metric?: StatMetric };
+type Settings = { sessionId?: string; metric?: StatMetric; match?: string };
 
 /**
  * Stream Deck + dial / touch strip.
@@ -42,6 +43,10 @@ export class SessionDialAction extends SingletonAction<Settings> {
 		await this.render(ev.action, ev.payload.settings);
 	}
 
+	override async onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): Promise<void> {
+		if (ev.action.isDial()) await this.render(ev.action, ev.payload.settings);
+	}
+
 	override onWillDisappear(ev: WillDisappearEvent<Settings>): void {
 		forget(ev.action.id);
 	}
@@ -60,7 +65,7 @@ export class SessionDialAction extends SingletonAction<Settings> {
 			if (!ok) await ev.action.showAlert();
 			return;
 		}
-		const list = store.list();
+		const list = ev.payload.settings.match?.trim() ? store.list().filter((x) => matches(x, ev.payload.settings.match!)) : store.list();
 		if (!list.length) return;
 		const settings = ev.payload.settings;
 		const i = list.findIndex((s) => s.id === settings.sessionId);
@@ -82,8 +87,9 @@ export class SessionDialAction extends SingletonAction<Settings> {
 	private session(settings: Settings): Session | undefined {
 		const pinned = settings.sessionId ? store.sessions.get(settings.sessionId) : undefined;
 		if (pinned) return pinned;
+		const pool = settings.match?.trim() ? store.list().filter((x) => matches(x, settings.match!)) : store.list();
 		// follow a session that can be answered right now, else the one that needs attention most
-		return store.list().find((x) => x.awaitingDecision) ?? store.mostUrgent();
+		return pool.find((x) => x.awaitingDecision) ?? store.mostUrgent(pool);
 	}
 
 	private renderAll(): void {

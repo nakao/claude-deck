@@ -135,3 +135,17 @@ test("metric cycling skips metrics without data", async () => {
 	assert.equal(nextMetric(s, "tokens", 1), "cost"); // 5h / 7d / lines / duration are skipped
 	assert.equal(nextMetric(s, "cost", -1), "tokens");
 });
+
+test("keys can follow sessions by project or session name", async () => {
+	const ctx = await import("../src/context");
+	const { store } = ctx;
+	store.applyHook({ session_id: "n1", hook_event_name: "SessionStart", cwd: "C:\\Users\\me\\code\\Elgate" });
+	store.applyHook({ session_id: "n2", hook_event_name: "SessionStart", cwd: "/home/me/web-app" });
+	store.setTitle("n2", "Fix login bug");
+	store.applyHook({ session_id: "n2", hook_event_name: "Stop", last_assistant_message: "done" });
+	assert.equal(ctx.resolveSession({ match: "elgate" })?.id, "n1");
+	assert.equal(ctx.resolveSession({ match: "LOGIN" })?.id, "n2");
+	assert.equal(ctx.resolveSession({ match: "nothing" }), undefined);
+	assert.equal(ctx.resolveSession({ slot: "2", match: "" })?.id, "n2");
+	assert.equal(ctx.slotLabel({ match: "elgate" }), '"elgate"');
+});

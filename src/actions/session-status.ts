@@ -38,14 +38,14 @@ export class SessionStatusAction extends SingletonAction<Settings> {
 	}
 
 	override async onKeyDown(ev: KeyDownEvent<Settings>): Promise<void> {
-		await openViewer(resolveSession(ev.payload.settings.slot));
+		await openViewer(resolveSession(ev.payload.settings));
 	}
 
 	private renderAll(animatedOnly = false): void {
 		for (const a of this.actions) {
 			if (!a.isKey()) continue;
 			void a.getSettings().then((settings) => {
-				const s = resolveSession(settings.slot);
+				const s = resolveSession(settings);
 				if (animatedOnly && !(s && ["running", "permission", "input"].includes(s.state))) return;
 				return this.render(a, settings);
 			});
@@ -53,8 +53,8 @@ export class SessionStatusAction extends SingletonAction<Settings> {
 	}
 
 	private async render(a: KeyAction<Settings>, settings: Settings): Promise<void> {
-		const s = resolveSession(settings.slot);
-		const img = svgUrl(statusKeySvg(s, Date.now(), this.blink, slotLabel(settings.slot)));
+		const s = resolveSession(settings);
+		const img = svgUrl(statusKeySvg(s, Date.now(), this.blink, slotLabel(settings)));
 		if (changed(a.id + ":img", img)) await a.setImage(img);
 	}
 }

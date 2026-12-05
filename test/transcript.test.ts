@@ -38,6 +38,9 @@ test("sums usage once per message id, reads incrementally, and estimates cost/co
 	assert.equal(toStats(t).model, "Opus 5.5");
 	assert.equal(toStats(t).inputTokens, t.contextTokens);
 	assert.equal(toStats(t).outputTokens, 100);
+	assert.equal(t.title, undefined);
+	fs.appendFileSync(file, 'tial":1}\n' + line({ type: "custom-title", customTitle: "テキストファイル作成", sessionId: "x" }));
+	assert.equal(r.read(file)!.title, "テキストファイル作成");
 });
 
 test("transcript stats do not override a recent status line", () => {

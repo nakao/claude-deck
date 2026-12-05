@@ -280,6 +280,14 @@ export class SessionStore extends EventEmitter {
 		this.emit("change", s);
 	}
 
+	/** Session title from the transcript; the status line's session_name wins when present. */
+	setTitle(id: string, title: string | undefined): void {
+		const s = this.sessions.get(id);
+		if (!s || !title || s.statsSource === "statusline" || s.name === title) return;
+		s.name = title;
+		this.emit("change", s);
+	}
+
 	remove(id: string): boolean {
 		const ok = this.sessions.delete(id);
 		if (ok) this.emit("change", undefined);
@@ -338,9 +346,9 @@ export class SessionStore extends EventEmitter {
 	}
 
 	/** The session that most needs attention: waiting > unread done > running > idle, newest first. */
-	mostUrgent(): Session | undefined {
+	mostUrgent(among: Session[] = [...this.sessions.values()]): Session | undefined {
 		const score = (s: Session) => PRIORITY[s.state] + (s.unread ? 5 : 0) - (s.state === "done" && !s.unread ? 15 : 0);
-		return [...this.sessions.values()].sort((a, b) => score(b) - score(a) || b.updatedAt - a.updatedAt)[0];
+		return [...among].sort((a, b) => score(b) - score(a) || b.updatedAt - a.updatedAt)[0];
 	}
 
 	/** Drops sessions that have not been heard from for `maxAgeMs` (crashed terminals never send SessionEnd). */

@@ -12,28 +12,49 @@ const HOLD_MS = process.env.CLAUDE_DECK_HOLD_SECONDS !== undefined ? Number(proc
 export const permissions = new PermissionBroker(store, () => HOLD_MS);
 
 /** The session whose permission request a decide key answers: the pinned slot if waiting, else any waiting session. */
-export function decisionTarget(slot: SlotSetting): Session | undefined {
-	const s = resolveSession(slot);
+export function decisionTarget(t: Target | undefined): Session | undefined {
+	const s = resolveSession(t);
 	if (s?.awaitingDecision) return s;
-	if (slot && slot !== "auto") return s;
-	return store.list().filter((x) => x.awaitingDecision).sort((a, b) => a.stateSince - b.stateSince)[0];
+	const match = t?.match?.trim();
+	if (!match && t?.slot && t.slot !== "auto") return s;
+	return store
+		.list()
+		.filter((x) => x.awaitingDecision && (!match || matches(x, match)))
+		.sort((a, b) => a.stateSince - b.stateSince)[0];
 }
 
 export function decide(s: Session | undefined, behavior: Decision): boolean {
 	return !!s && permissions.decide(s.id, behavior);
 }
 
-/** "auto" = the session that most needs attention, "1".."8" = Nth session by start time. */
+/** Which session a key follows. */
+export type Target = {
+	/** "auto" = the session that most needs attention, "1".."8" = Nth session by start time. */
+	slot?: string;
+	/** Optional text: follow sessions whose project (folder) or session name contains it (case-insensitive). Wins over slot. */
+	match?: string;
+};
+/** Kept for older call sites. */
 export type SlotSetting = string | undefined;
 
-export function resolveSession(slot: SlotSetting): Session | undefined {
+export function matches(s: Session, text: string): boolean {
+	const q = text.trim().toLowerCase();
+	if (!q) return true;
+	return [s.name, s.project, s.cwd].some((v) => !!v && v.toLowerCase().includes(q));
+}
+
+export function resolveSession(t: Target | undefined): Session | undefined {
+	const match = t?.match?.trim();
+	if (match) return store.mostUrgent(store.list().filter((s) => matches(s, match)));
+	const slot = t?.slot;
 	if (!slot || slot === "auto") return store.mostUrgent();
 	const n = Number(slot);
 	return Number.isInteger(n) && n > 0 ? store.list()[n - 1] : store.mostUrgent();
 }
 
-export function slotLabel(slot: SlotSetting): string | undefined {
-	return !slot || slot === "auto" ? undefined : `slot ${slot}`;
+export function slotLabel(t: Target | undefined): string | undefined {
+	if (t?.match?.trim()) return `"${t.match.trim()}"`;
+	return !t?.slot || t.slot === "auto" ? undefined : `slot ${t.slot}`;
 }
 
 /** Opens the response viewer for a session (or the dashboard) in the default browser, and marks it read. */

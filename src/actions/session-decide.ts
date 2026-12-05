@@ -3,7 +3,7 @@ import { action, type KeyAction, type KeyDownEvent, type KeyUpEvent, type DidRec
 import { changed, decide, decisionTarget, forget, store } from "../context";
 import { decideKeySvg, svgUrl } from "../render";
 
-type Settings = { slot?: string; decision?: "allow" | "deny"; requireHold?: boolean };
+type Settings = { slot?: string; match?: string; decision?: "allow" | "deny"; requireHold?: boolean };
 
 const HOLD_MS = 600;
 
@@ -54,7 +54,7 @@ export class SessionDecideAction extends SingletonAction<Settings> {
 	}
 
 	private async fire(a: KeyAction<Settings>, settings: Settings): Promise<void> {
-		const ok = decide(decisionTarget(settings.slot), settings.decision ?? "allow");
+		const ok = decide(decisionTarget(settings), settings.decision ?? "allow");
 		await (ok ? a.showOk() : a.showAlert());
 	}
 
@@ -63,7 +63,7 @@ export class SessionDecideAction extends SingletonAction<Settings> {
 	}
 
 	private async render(a: KeyAction<Settings>, settings: Settings): Promise<void> {
-		const img = svgUrl(decideKeySvg(decisionTarget(settings.slot), settings.decision ?? "allow", this.blink, !!settings.requireHold));
+		const img = svgUrl(decideKeySvg(decisionTarget(settings), settings.decision ?? "allow", this.blink, !!settings.requireHold));
 		if (changed(a.id + ":img", img)) await a.setImage(img);
 	}
 }
