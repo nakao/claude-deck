@@ -4,7 +4,7 @@ Claude Code のエージェント状態(実行中 / 許可待ち / 入力待ち 
 
 ![キーの表示例](docs/images/preview-keys.png)
 
-> Shows Claude Code agent state and session stats on Stream Deck keys and Stream Deck + dials. Press a key to read what Claude is waiting for or its last response. English summary at the bottom.
+> Shows Claude Code agent state and session stats on Stream Deck keys and Stream Deck + dials. Press a key to jump to that session in the Claude desktop app. English summary at the bottom.
 
 ## できること
 
@@ -130,10 +130,10 @@ Claude Deck is a Stream Deck plugin for [Claude Code](https://code.claude.com/).
 
 **What it does**
 
-- **Claude Status** key: session name and agent state (idle / running / waiting for permission / waiting for input / response ready / error), color coded, with an unread dot. Press to open the session's last prompt, last response and pending request in your browser.
+- **Claude Status** key: session name and agent state (idle / running / waiting for permission / waiting for input / response ready / error), color coded, with an unread dot. Press to open the session in the Claude desktop app (or a local status page in your browser). Prompt and response text is never kept.
 - **Claude Allow/Deny** key: lights up while Claude waits for permission and shows the command. Press to allow (or deny) from Stream Deck. Optional long-press.
 - **Claude Stats** key: cost, context %, 5h / 7d rate limits, context tokens, lines changed or duration. Press to cycle.
-- **Claude Dial** (Stream Deck +): state and stats on the touch strip. Rotate = stat, push = open response (or **allow** while waiting for permission), tap = next session, long touch = **deny**.
+- **Claude Dial** (Stream Deck +): state and stats on the touch strip. Rotate = stat, push = open the session (or **allow** while waiting for permission), tap = next session, long touch = **deny**.
 - Each key / dial can follow the most urgent session, the Nth session, sessions whose folder or name contains some text, or (stats and dial) the totals of all sessions.
 
 **Install**
