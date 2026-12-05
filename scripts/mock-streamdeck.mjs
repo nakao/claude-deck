@@ -93,7 +93,7 @@ try {
 		transcript,
 		JSON.stringify({ type: "assistant", message: { id: "m1", model: "claude-opus-5-5", usage: { input_tokens: 12, cache_creation_input_tokens: 24000, cache_read_input_tokens: 90000, output_tokens: 1800 } } }) + "\n",
 	);
-	const s = { session_id: "demo-1", cwd: "C:\\Users\\me\\code\\elgate", transcript_path: transcript };
+	const s = { permission_mode: process.env.MOCK_MODE ?? "default", session_id: "demo-1", cwd: "C:\\Users\\me\\code\\elgate", transcript_path: transcript };
 	await hook({ ...s, hook_event_name: "SessionStart", source: "startup" });
 	if (!process.env.MOCK_NO_STATUSLINE) await status({
 		session_id: "demo-1",
@@ -116,7 +116,8 @@ try {
 	});
 	await sleep(1200);
 	snapshot("2-permission");
-	send({ event: "keyDown", action: `${UUID}.decide`, context: "key-allow", device: "dev1", payload: { coordinates: { column: 3, row: 0 }, isInMultiAction: false, settings: { decision: "allow" }, state: 0 } });
+	if (process.env.MOCK_DIAL_ALLOW) send({ event: "dialDown", action: `${UUID}.dial`, context: "dial-1", device: "dev1", payload: { controller: "Encoder", coordinates: { column: 0, row: 0 }, settings: {} } });
+	else send({ event: "keyDown", action: `${UUID}.decide`, context: "key-allow", device: "dev1", payload: { coordinates: { column: 3, row: 0 }, isInMultiAction: false, settings: { decision: "allow" }, state: 0 } });
 	const answer = await held;
 	console.log("[mock] permission answer:", answer.status, await answer.text());
 	console.log("[mock] key feedback:", received.filter((m) => ["showOk", "showAlert"].includes(m.event)).map((m) => `${m.context}:${m.event}`));

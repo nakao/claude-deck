@@ -47,6 +47,8 @@ export type Session = {
 	pending?: string;
 	currentTool?: string;
 	transcriptPath?: string;
+	/** Claude Code permission mode from the last hook ("default", "auto", "acceptEdits", "plan", ...). */
+	permissionMode?: string;
 	/** True while a PermissionRequest is held open by the plugin and can be answered from Stream Deck. */
 	awaitingDecision?: boolean;
 	/** Last time the status line bridge sent stats (status line data wins over transcript estimates). */
@@ -184,6 +186,7 @@ export class SessionStore extends EventEmitter {
 		const s = this.ensure(id, input.cwd);
 		s.updatedAt = this.now();
 		if (input.transcript_path) s.transcriptPath = input.transcript_path;
+		if (typeof input.permission_mode === "string") s.permissionMode = input.permission_mode;
 
 		switch (event) {
 			case "SessionStart":

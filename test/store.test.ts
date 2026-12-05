@@ -117,3 +117,9 @@ test("projectName handles unix and windows paths", () => {
 	assert.equal(projectName("C:\\Users\\me\\code\\elgate"), "elgate");
 	assert.equal(projectName(undefined), "claude");
 });
+
+test("permission mode is tracked from hooks", () => {
+	const store = new SessionStore();
+	store.applyHook({ session_id: "m", hook_event_name: "UserPromptSubmit", prompt: "x", permission_mode: "auto" });
+	assert.equal(store.sessions.get("m")?.permissionMode, "auto");
+});

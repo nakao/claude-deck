@@ -68,14 +68,20 @@ export function statusKeySvg(s: Session | undefined, now: number, blink: boolean
 				: s.stats.contextUsedPct !== undefined
 					? `ctx ${formatPct(s.stats.contextUsedPct)}`
 					: "";
+	// In auto / accept-edits / bypass modes Claude rarely asks, so say so on the key.
+	const mode = s.permissionMode && s.permissionMode !== "default" ? MODE_LABEL[s.permissionMode] ?? s.permissionMode : "";
+	const modeTag = mode ? `<rect x="6" y="4" width="${mode.length * 9 + 10}" height="16" rx="4" fill="#000" fill-opacity="0.35"/><text x="11" y="17" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="${st.fg}">${esc(mode)}</text>` : "";
 	return keyFrame(bg, [
 		unreadDot,
+		modeTag,
 		text(72, 36, fit(s.name ?? s.project, 11), 18, st.fg, 600),
 		s.state === "running" ? spinner(now) : "",
 		text(72, s.state === "running" ? 96 : 84, st.label, 26, st.fg, 800),
 		text(72, 126, sub, 17, st.fg, 500, 0.85),
 	]);
 }
+
+const MODE_LABEL: Record<string, string> = { auto: "AUTO", acceptEdits: "EDIT", bypassPermissions: "BYPASS", plan: "PLAN", dontAsk: "NOASK" };
 
 export type StatMetric = "cost" | "context" | "fiveHour" | "sevenDay" | "tokens" | "lines" | "duration";
 export const STAT_METRICS: StatMetric[] = ["cost", "context", "fiveHour", "sevenDay", "tokens", "lines", "duration"];

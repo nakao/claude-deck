@@ -9,7 +9,7 @@ import {
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
-import { changed, forget, openViewer, store } from "../context";
+import { changed, decide, forget, openViewer, store } from "../context";
 import { fit, formatElapsed, pctColor, STAT_METRICS, type StatMetric, STATE_STYLE, stateIconSvg, statValue, svgUrl } from "../render";
 import type { Session } from "../store";
 
@@ -19,6 +19,7 @@ type Settings = { sessionId?: string; metric?: StatMetric };
  * Stream Deck + dial / touch strip.
  * - Touch strip shows: session name + state, one statistic, and a bar (context / rate limit).
  * - Rotate: change the statistic.  Tap the strip: next session.  Push the dial: open the viewer.
+ * - While Claude waits for permission: the strip shows the request, push = allow, long-touch the strip = deny.
  * When no session is pinned (or it ended), the dial follows the session that most needs attention.
  */
 @action({ UUID: "dev.elgate.claude-code.dial" })
@@ -55,6 +56,12 @@ export class SessionDialAction extends SingletonAction<Settings> {
 	}
 
 	override async onTouchTap(ev: TouchTapEvent<Settings>): Promise<void> {
+		const target = this.session(ev.payload.settings);
+		if (ev.payload.hold && target?.awaitingDecision) {
+			const ok = decide(target, "deny");
+			if (!ok) await ev.action.showAlert();
+			return;
+		}
 		const list = store.list();
 		if (!list.length) return;
 		const settings = ev.payload.settings;
@@ -66,11 +73,19 @@ export class SessionDialAction extends SingletonAction<Settings> {
 	}
 
 	override async onDialDown(ev: DialDownEvent<Settings>): Promise<void> {
-		await openViewer(this.session(ev.payload.settings));
+		const s = this.session(ev.payload.settings);
+		if (s?.awaitingDecision) {
+			if (!decide(s, "allow")) await ev.action.showAlert();
+			return;
+		}
+		await openViewer(s);
 	}
 
 	private session(settings: Settings): Session | undefined {
-		return (settings.sessionId && store.sessions.get(settings.sessionId)) || store.mostUrgent();
+		const pinned = settings.sessionId ? store.sessions.get(settings.sessionId) : undefined;
+		if (pinned) return pinned;
+		// follow a session that can be answered right now, else the one that needs attention most
+		return store.list().find((x) => x.awaitingDecision) ?? store.mostUrgent();
 	}
 
 	private renderAll(): void {
@@ -91,6 +106,22 @@ export class SessionDialAction extends SingletonAction<Settings> {
 			sub: s ? `${state!.label}${elapsed} · ${v.label}` : "セッションなし",
 			indicator: { value: Math.round(v.pct ?? s?.stats.contextUsedPct ?? 0), bar_fill_c: pctColor(v.pct ?? s?.stats.contextUsedPct) },
 		};
+		if (s?.awaitingDecision) {
+			Object.assign(feedback, {
+				title: `許可待ち · ${fit(s.name ?? s.project, 12)}`,
+				value: fit(s.currentTool ?? (s.pending ?? "").split(":")[0] ?? "", 9),
+				sub: fit(`${s.pending ?? ""}`.replace(/^[^:]*:\s*/, ""), 20),
+				indicator: { value: 100, bar_fill_c: Math.floor(Date.now() / 1000) % 2 ? "#1e7a3c" : "#3fb950" },
+			});
+		}
+		const triggers = s?.awaitingDecision ? "decide" : "normal";
+		if (changed(a.id + ":tr", triggers)) {
+			await a.setTriggerDescription(
+				s?.awaitingDecision
+					? { push: "許可する", touch: "長押しで拒否", rotate: "統計を切替" }
+					: { rotate: "統計を切替", push: "応答を開く", touch: "次のセッション" },
+			);
+		}
 		const key = JSON.stringify(feedback);
 		if (changed(a.id + ":fb", key)) await a.setFeedback(feedback);
 	}
