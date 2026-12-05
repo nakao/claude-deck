@@ -144,6 +144,11 @@ Claude Deck is a Stream Deck plugin for [Claude Code](https://code.claude.com/).
 
 No Node.js install is needed. Without a status line (desktop app), cost is estimated from the transcript at API list prices. The plugin only listens on 127.0.0.1 and never changes Claude Code's behaviour unless you press allow / deny.
 
+## Contributing
+
+個人用に作ったものを公開しています。Pull Request や機能の要望は受け付けていません。自由に fork して使ってください。
+This is a personal project shared as-is. Pull requests and feature requests are not accepted; feel free to fork.
+
 ## License
 
 MIT
