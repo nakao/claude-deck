@@ -1,9 +1,9 @@
 import { action, type KeyAction, type KeyDownEvent, type DidReceiveSettingsEvent, SingletonAction, type WillAppearEvent, type WillDisappearEvent } from "@elgato/streamdeck";
 
-import { changed, forget, openViewer, resolveSession, slotLabel, store } from "../context";
+import { changed, focusClaudeApp, forget, openViewer, resolveSession, slotLabel, store } from "../context";
 import { statusKeySvg, svgUrl } from "../render";
 
-type Settings = { slot?: string };
+type Settings = { slot?: string; match?: string; press?: "viewer" | "app" };
 
 /**
  * Key that shows the agent state of a Claude Code session.
@@ -38,7 +38,9 @@ export class SessionStatusAction extends SingletonAction<Settings> {
 	}
 
 	override async onKeyDown(ev: KeyDownEvent<Settings>): Promise<void> {
-		await openViewer(resolveSession(ev.payload.settings));
+		const s = resolveSession(ev.payload.settings);
+		if (ev.payload.settings.press === "app") await focusClaudeApp(s);
+		else await openViewer(s);
 	}
 
 	private renderAll(animatedOnly = false): void {

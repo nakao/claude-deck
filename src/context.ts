@@ -1,4 +1,5 @@
 import streamDeck from "@elgato/streamdeck";
+import { spawn } from "node:child_process";
 
 import { aggregateSessions, ALL_ID } from "./aggregate";
 import { type Decision, PermissionBroker } from "./permissions";
@@ -69,6 +70,33 @@ export async function openViewer(s: Session | undefined): Promise<void> {
 	const url = s ? `http://127.0.0.1:${PORT}/s/${encodeURIComponent(s.id)}` : `http://127.0.0.1:${PORT}/`;
 	if (s) store.markRead(s.id);
 	await streamDeck.system.openUrl(url);
+}
+
+/**
+ * Brings the Claude desktop app to the front (there is no link that opens one existing Code session yet).
+ * Marks the session read. Falls back to the browser viewer if the app window cannot be found.
+ */
+export async function focusClaudeApp(s: Session | undefined): Promise<void> {
+	if (s && s.id !== ALL_ID) store.markRead(s.id);
+	const ok = await new Promise<boolean>((resolve) => {
+		let child;
+		if (process.platform === "win32") {
+			const script = [
+				"$p = Get-Process -Name claude -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1",
+				"if (-not $p) { exit 1 }",
+				"Add-Type -Namespace ClaudeDeck -Name W -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(IntPtr h,int c); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr h);'",
+				"if ([ClaudeDeck.W]::IsIconic($p.MainWindowHandle)) { [ClaudeDeck.W]::ShowWindowAsync($p.MainWindowHandle, 9) | Out-Null }",
+				"(New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null",
+				"[ClaudeDeck.W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null",
+			].join("; ");
+			child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { windowsHide: true, stdio: "ignore" });
+		} else if (process.platform === "darwin") {
+			child = spawn("open", ["-a", "Claude"], { stdio: "ignore" });
+		} else return resolve(false);
+		child.on("error", () => resolve(false));
+		child.on("exit", (code) => resolve(code === 0));
+	});
+	if (!ok) await openViewer(s);
 }
 
 /** Avoids re-sending identical images to Stream Deck (each send costs a websocket round trip). */

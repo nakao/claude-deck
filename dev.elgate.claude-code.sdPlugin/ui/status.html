@@ -15,6 +15,12 @@
 		<sdpi-item label="名前で指定">
 			<sdpi-textfield setting="match" placeholder="例: Elgate (プロジェクト名 / セッション名の一部)"></sdpi-textfield>
 		</sdpi-item>
+		<sdpi-item label="押したとき">
+			<sdpi-select setting="press" default="viewer">
+				<option value="viewer">ブラウザで応答を見る</option>
+				<option value="app">Claude アプリを前面に出す</option>
+			</sdpi-select>
+		</sdpi-item>
 		<sdpi-item label="ヒント"><p style="margin:0">「n番目」は開始順。「名前で指定」に入力すると、フォルダ名かセッション名にその文字を含むセッションだけを表示します(大文字小文字は区別しません。こちらが優先)。</p></sdpi-item>
 	</body>
 </html>

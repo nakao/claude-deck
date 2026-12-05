@@ -10,7 +10,7 @@ import {
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
-import { changed, decide, forget, matches, openViewer, resolveSession, store } from "../context";
+import { changed, decide, focusClaudeApp, forget, matches, openViewer, resolveSession, store } from "../context";
 import { fit, formatElapsed, nextMetric, pctColor, type StatMetric, STATE_STYLE, stateIconSvg, statValue, svgUrl } from "../render";
 import type { Session } from "../store";
 
@@ -19,7 +19,7 @@ function slotNumber(settings: Settings): number | undefined {
 	return settings.slot && settings.slot !== "auto" && Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
-type Settings = { sessionId?: string; metric?: StatMetric; match?: string; slot?: string };
+type Settings = { sessionId?: string; metric?: StatMetric; match?: string; slot?: string; press?: "viewer" | "app" };
 
 /**
  * Stream Deck + dial / touch strip.
@@ -92,7 +92,8 @@ export class SessionDialAction extends SingletonAction<Settings> {
 			if (!decide(s, "allow")) await ev.action.showAlert();
 			return;
 		}
-		await openViewer(s);
+		if (ev.payload.settings.press === "app") await focusClaudeApp(s);
+		else await openViewer(s);
 	}
 
 	private session(settings: Settings): Session | undefined {

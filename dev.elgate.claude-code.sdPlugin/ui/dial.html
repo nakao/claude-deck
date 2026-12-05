@@ -16,6 +16,12 @@
 		<sdpi-item label="名前で指定">
 			<sdpi-textfield setting="match" placeholder="例: Elgate (プロジェクト名 / セッション名の一部)"></sdpi-textfield>
 		</sdpi-item>
+		<sdpi-item label="押したとき">
+			<sdpi-select setting="press" default="viewer">
+				<option value="viewer">ブラウザで応答を見る</option>
+				<option value="app">Claude アプリを前面に出す</option>
+			</sdpi-select>
+		</sdpi-item>
 		<sdpi-item label="ヒント"><p style="margin:0">「n番目」は開始順。「名前で指定」に入力するとそちらが優先です。タイトルの ★ は自動で選ばれている印。タッチストリップをタップすると一時的に次のセッションへ切り替わり、ここで設定を変えるとその選択は解除されます。</p></sdpi-item>
 	</body>
 </html>
