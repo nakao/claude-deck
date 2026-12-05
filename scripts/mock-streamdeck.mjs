@@ -86,9 +86,15 @@ try {
 	await sleep(800);
 	snapshot("0-empty");
 
-	const s = { session_id: "demo-1", cwd: "C:\\Users\\me\\code\\elgate", transcript_path: "x.jsonl" };
+	// fake transcript (used when no status line is configured, e.g. the Claude desktop app)
+	const transcript = path.join(outDir, "transcript.jsonl");
+	fs.writeFileSync(
+		transcript,
+		JSON.stringify({ type: "assistant", message: { id: "m1", model: "claude-opus-5-5", usage: { input_tokens: 12, cache_creation_input_tokens: 24000, cache_read_input_tokens: 90000, output_tokens: 1800 } } }) + "\n",
+	);
+	const s = { session_id: "demo-1", cwd: "C:\\Users\\me\\code\\elgate", transcript_path: transcript };
 	await hook({ ...s, hook_event_name: "SessionStart", source: "startup" });
-	await status({
+	if (!process.env.MOCK_NO_STATUSLINE) await status({
 		session_id: "demo-1",
 		session_name: "Stream Deck plugin",
 		model: { display_name: "Opus" },

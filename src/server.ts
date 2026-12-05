@@ -18,6 +18,7 @@ export type ServerOptions = { port: number; host?: string; log?: (msg: string) =
  * - GET  /s/:id       : one session (last prompt, last response, pending request, stats)
  * - GET  /api/sessions: JSON
  * - POST /api/read/:id: mark a session as read
+ * - POST /api/remove/:id: remove a session from the list
  *
  * Only listens on 127.0.0.1, rejects foreign Host headers (DNS rebinding) and cross-origin POSTs.
  */
@@ -75,6 +76,11 @@ export function startServer(store: SessionStore, opts: ServerOptions): http.Serv
 				}
 				if (url.pathname === "/statusline") {
 					store.applyStatusLine(body as StatusLineInput);
+					res.writeHead(204).end();
+					return;
+				}
+				if (url.pathname.startsWith("/api/remove/")) {
+					store.remove(decodeURIComponent(url.pathname.slice("/api/remove/".length)));
 					res.writeHead(204).end();
 					return;
 				}

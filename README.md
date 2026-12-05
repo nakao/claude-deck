@@ -25,7 +25,8 @@ Claude Code ──(HTTP フック: 状態イベント)──▶ ┐
 ```
 
 - **状態**: Claude Code の [hooks](https://code.claude.com/docs/en/hooks) (`UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `Notification`, `Stop` など) を `"type": "http"` でプラグインに送ります。`Stop` フックの `last_assistant_message` に最後の応答が入っています。
-- **統計**: Claude Code の [status line](https://code.claude.com/docs/en/statusline) に渡される JSON (コスト、コンテキスト、レート制限) を、同梱のブリッジスクリプトがプラグインへ転送します。既存のステータスラインはそのまま表示されます(`--chain`)。
+- **統計(デスクトップアプリ)**: Claude デスクトップアプリの Code にはステータスラインが無いため、フックで分かる会話ログ (transcript) からトークン数・コンテキスト使用率を読み、コストは API 定価で概算します(ビューアでは「推定」と表示)。レート制限は表示されません。
+- **統計(ターミナル)**: Claude Code の [status line](https://code.claude.com/docs/en/statusline) に渡される JSON (コスト、コンテキスト、レート制限) を、同梱のブリッジスクリプトがプラグインへ転送します。既存のステータスラインはそのまま表示されます(`--chain`)。
 - プラグインは何も判断を返しません(常に空の 204)。Claude Code の動作は変わらず、プラグインが起動していなくてもエラーにならず続行します。
 
 詳しくは [docs/design.md](docs/design.md)。
@@ -34,7 +35,7 @@ Claude Code ──(HTTP フック: 状態イベント)──▶ ┐
 
 - Stream Deck アプリ 7.1 以上 (Windows 10+ / macOS 12+)。Stream Deck + があるとダイヤルも使えます
 - Claude Code (HTTP フックに対応したバージョン)
-- Node.js 20 以上が `PATH` にあること(統計ブリッジとセットアップスクリプトで使用)
+- Node.js 20 以上が `PATH` にあること(セットアップスクリプトと、ターミナル版の統計ブリッジで使用)
 
 ## インストール
 

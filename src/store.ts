@@ -47,6 +47,10 @@ export type Session = {
 	pending?: string;
 	currentTool?: string;
 	transcriptPath?: string;
+	/** Last time the status line bridge sent stats (status line data wins over transcript estimates). */
+	statusLineAt?: number;
+	/** Where the stats came from: Claude Code's status line (exact) or the transcript (estimated cost). */
+	statsSource?: "statusline" | "transcript";
 	stats: SessionStats;
 };
 
@@ -238,7 +242,24 @@ export class SessionStore extends EventEmitter {
 				break;
 		}
 		this.emit("change", s);
+		this.emit("hook", s, event);
 		return s;
+	}
+
+	/** Applies stats estimated from the transcript, unless the status line reported recently. */
+	applyTranscriptStats(id: string, stats: Partial<SessionStats>): void {
+		const s = this.sessions.get(id);
+		if (!s) return;
+		if (s.statusLineAt !== undefined && this.now() - s.statusLineAt < 5 * 60 * 1000) return;
+		for (const [k, v] of Object.entries(stats)) if (v !== undefined) (s.stats as Record<string, unknown>)[k] = v;
+		s.statsSource = "transcript";
+		this.emit("change", s);
+	}
+
+	remove(id: string): boolean {
+		const ok = this.sessions.delete(id);
+		if (ok) this.emit("change", undefined);
+		return ok;
 	}
 
 	/** Applies a status line payload (stats only; it does not change the agent state). */
@@ -246,6 +267,8 @@ export class SessionStore extends EventEmitter {
 		if (!input.session_id) return undefined;
 		const s = this.ensure(input.session_id, input.workspace?.current_dir ?? input.cwd);
 		s.updatedAt = this.now();
+		s.statusLineAt = this.now();
+		s.statsSource = "statusline";
 		if (input.session_name) s.name = input.session_name;
 		if (input.transcript_path) s.transcriptPath = input.transcript_path;
 		const st = s.stats;
