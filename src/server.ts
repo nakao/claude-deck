@@ -83,7 +83,9 @@ export function startServer(store: SessionStore, opts: ServerOptions): http.Serv
 			}
 			try {
 				if (url.pathname === "/hook") {
-					const input = body as HookInput;
+					const input = body as HookInput & Record<string, unknown>;
+					// Claude Code sends the whole hook input; drop the conversation text right away (never kept or shown).
+					for (const k of ["prompt", "last_assistant_message", "tool_response", "transcript"]) delete input[k];
 					if (input.hook_event_name !== "PermissionRequest") opts.permissions?.onOtherEvent(input);
 					store.applyHook(input);
 					// PermissionRequest: keep the request open so it can be answered from Stream Deck.

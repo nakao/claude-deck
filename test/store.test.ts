@@ -23,7 +23,7 @@ test("prompt → tools → stop moves through running to done with the response"
 	store.applyHook({ ...base, hook_event_name: "Stop", last_assistant_message: "直しました" });
 	s = store.sessions.get("s1")!;
 	assert.equal(s.state, "done");
-	assert.equal(s.lastResponse, "直しました");
+	assert.equal(JSON.stringify(s).includes("直しました"), false);
 	assert.equal(s.unread, true);
 	store.markRead("s1");
 	assert.equal(s.unread, false);
@@ -59,7 +59,7 @@ test("unrelated notifications and subagent hooks do not change the main state", 
 	store.applyHook({ ...base, hook_event_name: "Stop", agent_id: "sub-1", last_assistant_message: "subagent result" });
 	const s = store.sessions.get("s1")!;
 	assert.equal(s.state, "running");
-	assert.equal(s.lastResponse, undefined);
+	assert.equal(JSON.stringify(s).includes("subagent result"), false);
 });
 
 test("SessionEnd removes the session and prune drops silent ones", () => {

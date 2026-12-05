@@ -39,7 +39,7 @@ export class SessionStatusAction extends SingletonAction<Settings> {
 
 	override async onKeyDown(ev: KeyDownEvent<Settings>): Promise<void> {
 		const s = resolveSession(ev.payload.settings);
-		if (ev.payload.settings.press === "app") await focusClaudeApp(s);
+		if (ev.payload.settings.press !== "viewer") await focusClaudeApp(s);
 		else await openViewer(s);
 	}
 

@@ -41,8 +41,6 @@ export type Session = {
 	updatedAt: number;
 	/** When the current state began (used for the elapsed timer on keys). */
 	stateSince: number;
-	lastPrompt?: string;
-	lastResponse?: string;
 	/** Message of the pending notification / permission request. */
 	pending?: string;
 	currentTool?: string;
@@ -195,7 +193,6 @@ export class SessionStore extends EventEmitter {
 				break;
 			case "UserPromptSubmit":
 				this.setState(s, "running");
-				s.lastPrompt = clip(input.prompt);
 				s.pending = undefined;
 				s.currentTool = undefined;
 				s.unread = false;
@@ -234,7 +231,6 @@ export class SessionStore extends EventEmitter {
 				this.setState(s, "done");
 				s.currentTool = undefined;
 				s.pending = undefined;
-				if (typeof input.last_assistant_message === "string") s.lastResponse = clip(input.last_assistant_message);
 				s.unread = true;
 				break;
 			case "StopFailure":
@@ -369,7 +365,12 @@ export class SessionStore extends EventEmitter {
 	}
 
 	load(sessions: Session[]): void {
-		for (const s of sessions) if (s && s.id) this.sessions.set(s.id, { ...s, stats: s.stats ?? {} });
+		for (const s of sessions) {
+			if (!s || !s.id) continue;
+			// older versions saved the last prompt / response: drop them
+			const { lastPrompt: _p, lastResponse: _r, ...rest } = s as Session & { lastPrompt?: string; lastResponse?: string };
+			this.sessions.set(s.id, { ...rest, stats: s.stats ?? {} });
+		}
 	}
 }
 

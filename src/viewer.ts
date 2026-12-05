@@ -34,7 +34,6 @@ code{background:#000;padding:0 4px;border-radius:4px}
 const FOCUS=${JSON.stringify(focusId ?? null)};
 const STYLE={idle:["#555","待機中"],running:["#1f4f99","実行中"],permission:["#c25e00","許可待ち"],input:["#b8860b","入力待ち"],done:["#1e7a3c","応答あり"],error:["#a11d2b","エラー"]};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function md(s){let out="",parts=String(s??"").split(/\`\`\`[^\\n]*\\n?/);parts.forEach((p,i)=>{out+=i%2?'<pre class="code">'+esc(p)+'</pre>':esc(p).replace(/^#{1,6} (.+)$/gm,"<b style=\\"font-size:1.1em\\">$1</b>").replace(/\`([^\`\\n]+)\`/g,"<code>$1</code>").replace(/\\*\\*([^*\\n]+)\\*\\*/g,"<b>$1</b>")});return out}
 const pct=v=>v==null?"–":Math.round(v)+"%";
 const cost=v=>v==null?"–":"$"+v.toFixed(2);
 const ago=t=>{const s=Math.floor((Date.now()-t)/1000);return s<60?s+"秒前":s<3600?Math.floor(s/60)+"分前":Math.floor(s/3600)+"時間前"};
@@ -44,7 +43,6 @@ return '<section class="card'+(focus?' focus':'')+'"><div class="top"><span clas
 +'<div class="stats">'+(s.permissionMode&&s.permissionMode!=="default"?'<span>Mode <b>'+esc(s.permissionMode)+'</b></span>':'')+(s.statsSource==="transcript"?'<span title="会話ログから推定 (API 定価で計算)">推定</span>':'')+'<span>Model <b>'+esc(st.model||"–")+'</b></span><span>Cost <b>'+cost(st.costUsd)+'</b></span><span>Context <b>'+pct(st.contextUsedPct)+'</b></span><span>5h <b>'+pct(st.fiveHourPct)+'</b></span><span>7d <b>'+pct(st.sevenDayPct)+'</b></span><span>Lines <b>+'+(st.linesAdded??0)+'/-'+(st.linesRemoved??0)+'</b></span>'+(s.currentTool?'<span>Tool <b>'+esc(s.currentTool)+'</b></span>':'')+'</div>'
 +(s.pending?'<h3>Claude が待っていること</h3><div class="box pending">'+esc(s.pending)+'</div>':'')
 +(s.awaitingDecision?'<div class="decide"><button class="ok" data-d="allow" data-id="'+esc(s.id)+'">許可する</button><button class="ng" data-d="deny" data-id="'+esc(s.id)+'">拒否する</button></div>':'')
-+(focus||s.unread?(s.lastPrompt?'<h3>最後の指示</h3><div class="box">'+esc(s.lastPrompt)+'</div>':'')+(s.lastResponse?'<h3>最後の応答</h3><div class="box">'+md(s.lastResponse)+'</div>':''):'')
 +'</section>'}
 async function tick(){try{const r=await fetch("/api/sessions",{cache:"no-store"});const txt=await r.text();document.getElementById("upd").textContent="更新 "+new Date().toLocaleTimeString();if(txt===last)return;last=txt;const list=JSON.parse(txt);
 let html="";const f=FOCUS&&list.find(s=>s.id===FOCUS);

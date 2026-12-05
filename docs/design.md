@@ -3,7 +3,7 @@
 ## 目的
 
 - Claude Code が「いま何をしているか」「自分の操作を待っているか」を、ターミナルを見なくても Stream Deck で分かるようにする。
-- 待っているときはキーを押せば、待っている内容・最後の応答をすぐ読める。
+- 待っているときはキーを押せば、Claude アプリのそのセッションへ移れる。
 - コスト・コンテキスト使用率・レート制限などの統計をキー / Stream Deck + のタッチストリップに常時表示する。
 - 他の人が使えるよう GitHub で公開する(Windows / macOS)。
 
@@ -14,7 +14,7 @@
 | 実行中 | `UserPromptSubmit`, `PreToolUse`, `PostToolUse` フック | `PreToolUse` の `tool_name` で実行中ツールを表示 |
 | 許可待ち | `PermissionRequest` フック, `Notification` (`permission_prompt`) | `tool_input.command` などを「待っている内容」に表示 |
 | 入力待ち | `Notification` (`agent_needs_input`, `elicitation_dialog`, `idle_prompt`) | `message` を表示 |
-| 応答あり | `Stop` フック | `last_assistant_message` に最後の応答。transcript を読むより確実 (ドキュメント推奨) |
+| 応答あり | `Stop` フック | 状態だけ使う。`last_assistant_message` などの本文は受信時に破棄 |
 | エラー | `StopFailure` フック | API エラーでターンが終わったとき |
 | 開始 / 終了 | `SessionStart`, `SessionEnd` | 終了したセッションは消す |
 | コスト・コンテキスト・レート制限・行数 | status line の stdin JSON | `cost.*`, `context_window.used_percentage`, `rate_limits.five_hour/seven_day` など。フックには含まれない |
@@ -40,7 +40,7 @@ src/
   plugin.ts            起動: ストア復元、HTTP サーバー、アクション登録
   store.ts             セッション状態マシン(フック → 状態)と統計
   server.ts            127.0.0.1 の HTTP サーバー(/hook, /statusline, ビューア, API)
-  viewer.ts            応答ビューア HTML(1.5 秒ごとにポーリング)
+  viewer.ts            状態ページ HTML(1.5 秒ごとにポーリング)
   render.ts            キー画像(SVG)と表示用フォーマット
   context.ts           共有ストア、セッション選択、URL を開く
   actions/
@@ -63,7 +63,7 @@ scripts/mock-streamdeck.mjs  実機なしで動作確認するための疑似 St
 - 127.0.0.1 のみで待ち受け。
 - Host ヘッダーが `127.0.0.1:<port>` / `localhost:<port>` 以外は拒否(DNS リバインディング対策)。
 - 他サイトの Origin からの POST は拒否(ブラウザ経由の偽イベント対策)。
-- ビューアは同じ PC のローカルプロセスからは読めます(最後の指示・応答が含まれる点に注意)。
+- ビューアは同じ PC のローカルプロセスからは読めます(本文は保存しないので、出るのは状態・統計・許可待ちの内容だけ)。
 
 ## 今後の候補
 

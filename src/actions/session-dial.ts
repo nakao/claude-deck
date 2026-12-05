@@ -92,7 +92,7 @@ export class SessionDialAction extends SingletonAction<Settings> {
 			if (!decide(s, "allow")) await ev.action.showAlert();
 			return;
 		}
-		if (ev.payload.settings.press === "app") await focusClaudeApp(s);
+		if (ev.payload.settings.press !== "viewer") await focusClaudeApp(s);
 		else await openViewer(s);
 	}
 

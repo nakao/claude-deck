@@ -29,8 +29,9 @@ test("hook posts update the store and answer 204 with an empty body", async () =
 	const r = await post("/hook", { session_id: "abc", cwd: "/x/proj", hook_event_name: "Stop", last_assistant_message: "hello" });
 	assert.equal(r.status, 204);
 	assert.equal(await r.text(), "");
-	const list = (await (await fetch(base + "/api/sessions")).json()) as { lastResponse?: string }[];
-	assert.equal(list[0].lastResponse, "hello");
+	const list = (await (await fetch(base + "/api/sessions")).json()) as { lastResponse?: string; state: string }[];
+	assert.equal(list[0].state, "done");
+	assert.equal(JSON.stringify(list).includes("hello"), false); // conversation text is never kept
 });
 
 test("statusline posts update stats", async () => {
