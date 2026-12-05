@@ -28,7 +28,7 @@ code{background:#000;padding:0 4px;border-radius:4px}
 .decide{display:flex;gap:10px;margin-top:10px}.decide button{flex:1;padding:12px;border:0;border-radius:8px;font-size:16px;font-weight:700;color:#fff;cursor:pointer}.ok{background:#1e7a3c}.ng{background:#a11d2b}
 .empty{color:var(--muted);text-align:center;padding:40px}
 </style></head>
-<body><header><h1>Claude Deck</h1><a href="/">すべてのセッション</a><span class="muted" id="upd"></span></header>
+<body><header><h1>Claude Deck</h1><a href="/">すべてのセッション</a><a href="/setup">セットアップ</a><span class="muted" id="upd"></span></header>
 <main id="root"><div class="empty">読み込み中…</div></main>
 <script>
 const FOCUS=${JSON.stringify(focusId ?? null)};
@@ -52,7 +52,7 @@ if(FOCUS&&!f)html+='<div class="empty">このセッションは終了しまし�
 if(f){html+=card(f,true);if(f.unread&&!marked){marked=true;fetch("/api/read/"+encodeURIComponent(f.id),{method:"POST"})}}
 const others=list.filter(s=>s.id!==FOCUS).sort((a,b)=>b.updatedAt-a.updatedAt);
 if(!FOCUS&&list.length){const sum=k=>list.reduce((a,s)=>a+((s.stats||{})[k]||0),0);const cnt=st=>list.filter(s=>s.state===st).length;html+='<section class="card"><div class="stats"><span><b>全体 '+list.length+'件</b></span><span>Cost <b>'+cost(sum("costUsd"))+'</b></span><span>実行中 <b>'+cnt("running")+'</b></span><span>許可待ち <b>'+cnt("permission")+'</b></span><span>応答あり <b>'+cnt("done")+'</b></span><span>Lines <b>+'+sum("linesAdded")+'/-'+sum("linesRemoved")+'</b></span></div></section>'}
-if(!f&&!others.length)html+='<div class="empty">Claude Code のセッションはまだありません。フック設定を確認してください。</div>';
+if(!f&&!others.length)html+='<div class="empty">Claude Code のセッションはまだありません。<br><a href="/setup">セットアップ</a>で Claude Code に設定を追加してから、Claude Code を開き直してください。</div>';
 html+=others.map(s=>card(s,false)).join("");
 const keep=window.scrollY;document.getElementById("root").innerHTML=html;window.scrollTo(0,keep);}catch(e){document.getElementById("upd").textContent="プラグインに接続できません"}}
 document.addEventListener("click",async e=>{const d=e.target.closest(".decide button");if(d){d.disabled=true;await fetch("/api/decide/"+encodeURIComponent(d.dataset.id)+"?behavior="+d.dataset.d,{method:"POST"});last="";tick();return}const b=e.target.closest(".rm");if(!b)return;await fetch("/api/remove/"+encodeURIComponent(b.dataset.id),{method:"POST"});last="";tick()});

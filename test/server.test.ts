@@ -60,3 +60,38 @@ test("rejects cross-origin posts, bad json and foreign hosts", async () => {
 	});
 	assert.equal(status, 403);
 });
+
+test("setup endpoint installs hooks without Node on the user's PC", async () => {
+	const fs = await import("node:fs");
+	const os = await import("node:os");
+	const path = await import("node:path");
+	const { startServer } = await import("../src/server");
+	const { SessionStore } = await import("../src/store");
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cd-setup-"));
+	const settingsPath = path.join(dir, "settings.json");
+	fs.writeFileSync(settingsPath, JSON.stringify({ model: "opus", statusLine: { type: "command", command: "echo hi" } }));
+	const port = 39400 + Math.floor(Math.random() * 500);
+	const server = startServer(new SessionStore(), { port, setup: { settingsPath, nodePath: "C:\\SD\\node.exe", bridgePath: "C:\\SD\\bridge\\statusline.mjs" } });
+	await new Promise((r) => server.once("listening", r));
+	const base = `http://127.0.0.1:${port}`;
+	try {
+		assert.equal((await fetch(`${base}/api/setup?action=install`, { method: "POST" })).status, 403);
+		const r = await fetch(`${base}/api/setup?action=install&statusline=1`, { method: "POST", headers: { "X-Claude-Deck": "1" } });
+		const j = (await r.json()) as { changed: boolean; backup: string };
+		assert.equal(j.changed, true);
+		assert.ok(fs.existsSync(j.backup));
+		const s = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+		assert.equal(s.model, "opus");
+		assert.equal(s.hooks.PermissionRequest[0].hooks[0].timeout, 660);
+		assert.equal(s.statusLine.command, '"C:/SD/node.exe" "C:/SD/bridge/statusline.mjs" --chain "echo hi"');
+		const st = (await (await fetch(`${base}/api/setup`)).json()) as { missingHooks: string[]; hookPort: number; statusLine: boolean };
+		assert.deepEqual(st.missingHooks, []);
+		assert.equal(st.hookPort, port);
+		assert.equal(st.statusLine, true);
+		await fetch(`${base}/api/setup?action=uninstall`, { method: "POST", headers: { "X-Claude-Deck": "1" } });
+		const s2 = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+		assert.deepEqual(s2, { model: "opus", statusLine: { type: "command", command: "echo hi" } });
+	} finally {
+		server.close();
+	}
+});

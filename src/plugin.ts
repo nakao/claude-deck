@@ -60,7 +60,9 @@ store.on("hook", (s: { id: string; transcriptPath?: string }) => {
 	);
 });
 
-startServer(store, { port: PORT, log: (m) => logger.info(m), permissions });
+// The plugin runs from its .sdPlugin folder; the status line bridge lives in bridge/ and runs on Stream Deck's own Node.js.
+const bridgePath = path.resolve(path.dirname(process.argv[1] ?? path.join("bin", "plugin.js")), "..", "bridge", "statusline.mjs");
+startServer(store, { port: PORT, log: (m) => logger.info(m), permissions, setup: { nodePath: process.execPath, bridgePath } });
 
 streamDeck.actions.registerAction(new SessionStatusAction());
 streamDeck.actions.registerAction(new SessionStatAction());

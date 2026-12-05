@@ -2,12 +2,21 @@ import http from "node:http";
 
 import type { Decision, PermissionBroker } from "./permissions";
 import type { HookInput, SessionStore, StatusLineInput } from "./store";
+import { applySetup, readStatus } from "./setup";
+import { setupHtml } from "./setup-page";
 import { viewerHtml } from "./viewer";
 
 export const DEFAULT_PORT = 39217;
 const MAX_BODY = 2 * 1024 * 1024;
 
-export type ServerOptions = { port: number; host?: string; log?: (msg: string) => void; permissions?: PermissionBroker };
+export type ServerOptions = {
+	port: number;
+	host?: string;
+	log?: (msg: string) => void;
+	permissions?: PermissionBroker;
+	/** Enables the /setup page. Paths used for the status line command; settingsPath defaults to ~/.claude/settings.json. */
+	setup?: { settingsPath?: string; nodePath?: string; bridgePath?: string };
+};
 
 /**
  * Local HTTP server that receives Claude Code hook / status line events and serves the response viewer.
@@ -21,6 +30,7 @@ export type ServerOptions = { port: number; host?: string; log?: (msg: string) =
  * - POST /api/read/:id: mark a session as read
  * - POST /api/decide/:id?behavior=allow|deny: answer a held permission request
  * - POST /api/remove/:id: remove a session from the list
+ * - GET  /setup, GET /api/setup, POST /api/setup?action=install|uninstall&statusline=0|1 : add Claude Deck to Claude Code's settings
  *
  * Only listens on 127.0.0.1, rejects foreign Host headers (DNS rebinding) and cross-origin POSTs.
  */
@@ -43,6 +53,8 @@ export function startServer(store: SessionStore, opts: ServerOptions): http.Serv
 				const id = url.pathname.startsWith("/s/") ? decodeURIComponent(url.pathname.slice(3)) : undefined;
 				return send(200, viewerHtml(id), "text/html; charset=utf-8");
 			}
+			if (opts.setup && url.pathname === "/setup") return send(200, setupHtml(), "text/html; charset=utf-8");
+			if (opts.setup && url.pathname === "/api/setup") return send(200, JSON.stringify({ ...readStatus(opts.setup.settingsPath), port: opts.port }));
 			if (url.pathname === "/health") return send(200, '{"ok":true}');
 			return send(404, '{"error":"not found"}');
 		}
@@ -84,6 +96,22 @@ export function startServer(store: SessionStore, opts: ServerOptions): http.Serv
 					store.applyStatusLine(body as StatusLineInput);
 					res.writeHead(204).end();
 					return;
+				}
+				if (opts.setup && url.pathname === "/api/setup") {
+					// custom header: a plain cross-site form cannot send it (and would need a CORS preflight we never answer)
+					if (req.headers["x-claude-deck"] !== "1") return send(403, '{"error":"missing header"}');
+					const action = url.searchParams.get("action");
+					if (action !== "install" && action !== "uninstall") return send(400, '{"error":"action must be install or uninstall"}');
+					try {
+						const r = applySetup(
+							{ port: opts.port, uninstall: action === "uninstall", statusLine: url.searchParams.get("statusline") === "1", nodePath: opts.setup.nodePath, bridgePath: opts.setup.bridgePath },
+							opts.setup.settingsPath,
+						);
+						opts.log?.(`setup ${action}: changed=${r.changed}`);
+						return send(200, JSON.stringify(r));
+					} catch (e) {
+						return send(500, JSON.stringify({ error: String(e) }));
+					}
 				}
 				if (url.pathname.startsWith("/api/decide/")) {
 					const behavior = url.searchParams.get("behavior") as Decision;

@@ -2,6 +2,8 @@
 
 Claude Code のエージェント状態(実行中 / 許可待ち / 入力待ち / 応答あり)とセッション統計(コスト・コンテキスト使用率・レート制限など)を、Stream Deck のキーと Stream Deck + のダイヤル(タッチストリップ)に表示するプラグインです。キーを押すと、Claude が待っている内容や最後の応答をブラウザで確認できます。
 
+![キーの表示例](docs/images/preview-keys.png)
+
 > Shows Claude Code agent state and session stats on Stream Deck keys and Stream Deck + dials. Press a key to read what Claude is waiting for or its last response. English summary at the bottom.
 
 ## できること
@@ -20,7 +22,12 @@ Claude Code のエージェント状態(実行中 / 許可待ち / 入力待ち 
 複数の Claude Code を同時に動かしているときは、キーの設定で対象のセッションを選べます。
 - 「自動」: いちばん対応が必要なもの(許可待ち > 未読の応答 > 実行中)
 - 「n 番目」: 開始順
-- 「名前で指定」: フォルダ名かセッション名(/rename した名前や自動タイトル)にその文字を含むもの。こちらが優先されます。ダイヤルにも同じ設定があります。
+- 「名前で指定」: フォルダ名かセッション名(/rename した名前や自動タイトル)にその文字を含むもの。こちらが優先されます。
+- 「全体」(統計キーとダイヤル): 一覧にある全セッションの合計(コスト・トークン・変更行数は合計、コンテキストは最大値)。「名前で指定」と組み合わせるとそのプロジェクトだけの合計になります。
+
+ダイヤルにも同じ設定があります。
+
+![応答ビューア](docs/images/preview-viewer.png)
 
 ## 仕組み
 
@@ -40,45 +47,52 @@ Claude Code ──(HTTP フック: 状態イベント)──▶ ┐
 ## 必要なもの
 
 - Stream Deck アプリ 7.1 以上 (Windows 10+ / macOS 12+)。Stream Deck + があるとダイヤルも使えます
-- Claude Code (HTTP フックに対応したバージョン)
-- Node.js 20 以上が `PATH` にあること(セットアップスクリプトと、ターミナル版の統計ブリッジで使用)
+- Claude Code (HTTP フックに対応したバージョン。ターミナル版・Claude デスクトップアプリの Code のどちらでも可)
+- Node.js のインストールは不要です(プラグインは Stream Deck 同梱の Node.js で動きます)
 
 ## インストール
 
-### 1. プラグイン
+### 1. プラグインを入れる
 
-リリースの `dev.elgate.claude-code.streamDeckPlugin` をダブルクリック。
-ソースから入れる場合:
+[`release/dev.elgate.claude-code.streamDeckPlugin`](release/dev.elgate.claude-code.streamDeckPlugin) を開いて「Download raw file」でダウンロードし、ダブルクリックします。Stream Deck アプリにインストール確認が出るので「インストール」を押します。
+
+### 2. Claude Code に設定を追加する
+
+ブラウザで **http://127.0.0.1:39217/setup** を開き、「設定を追加する」を押します。
+
+![セットアップ画面](docs/images/setup.png)
+
+- `~/.claude/settings.json` (Windows は `%USERPROFILE%\.claude\settings.json`) にフックを追加します。今ある設定は残り、元のファイルは同じフォルダにバックアップされます。
+- ターミナル版の Claude Code を使っているなら「ステータスラインも使う」にチェックすると、正確なコストとレート制限が表示されます。今使っているステータスラインはそのまま表示されます。
+- 元に戻すときは同じ画面の「設定を外す」。
+
+### 3. 確認
+
+Claude Code を開き直してプロンプトを送ると、キーが青(実行中)→ 緑(応答あり)に変わります。
+キーをレイアウトに置くには、Stream Deck アプリの右側の一覧から「Claude Deck」カテゴリのアクションをドラッグします。
+`http://127.0.0.1:39217/` を開くと全セッションの一覧が見られます。
+
+### コマンドで設定する場合
+
+Node.js があれば、プラグインフォルダ内のスクリプトでも同じ設定ができます。
+
+```bash
+# Windows: cd "%APPDATA%\Elgato\StreamDeck\Plugins\dev.elgate.claude-code.sdPlugin\bridge"
+# macOS:   cd ~/Library/Application\ Support/com.elgato.StreamDeck/Plugins/dev.elgate.claude-code.sdPlugin/bridge
+node setup.mjs                 # 変更内容を表示するだけ
+node setup.mjs --apply         # 書き込む
+node setup.mjs --uninstall --apply
+```
+
+オプション: `--no-statusline`、`--port 40000`(プラグイン側は環境変数 `CLAUDE_DECK_PORT`)。手で設定する場合は [docs/settings-example.json](docs/settings-example.json) を参考にしてください。
+
+### ソースからビルド
 
 ```bash
 npm install
 npm run build
 npx streamdeck link dev.elgate.claude-code.sdPlugin   # 開発用にリンク
 ```
-
-### 2. Claude Code の設定
-
-プラグインに同梱されているセットアップスクリプトで `~/.claude/settings.json` にフックとステータスラインを追加します。まずはドライランで変更内容を確認してください。
-
-```bash
-# Windows のプラグインフォルダ
-cd "%APPDATA%\Elgato\StreamDeck\Plugins\dev.elgate.claude-code.sdPlugin\bridge"
-# macOS: cd ~/Library/Application\ Support/com.elgato.StreamDeck/Plugins/dev.elgate.claude-code.sdPlugin/bridge
-
-node setup.mjs            # 変更内容を表示するだけ
-node setup.mjs --apply    # 書き込む(元ファイルはバックアップされます)
-```
-
-- 元に戻す: `node setup.mjs --uninstall --apply`
-- ステータスラインに触れたくない: `--no-statusline`(状態表示は動きますが、統計は表示されません)
-- ポートを変える: `--port 40000`(プラグイン側は環境変数 `CLAUDE_DECK_PORT`)
-
-手で設定する場合は [docs/settings-example.json](docs/settings-example.json) を参考にしてください。
-
-### 3. 確認
-
-Claude Code を再起動してプロンプトを送ると、キーが青(実行中)→ 緑(応答あり)に変わります。
-`http://127.0.0.1:39217/` を開くと全セッションの一覧が見られます。
 
 ## 開発
 
@@ -99,9 +113,25 @@ npm run pack      # .streamDeckPlugin を dist/ に作成
 - サブエージェント内のフックはメインの状態を変えません。
 - Claude Code を WSL で動かし Stream Deck が Windows 側にある場合、WSL から `127.0.0.1` で Windows に届く設定(mirrored networking)が必要です。
 
-## English summary
+## English
 
-Claude Deck is a Stream Deck plugin for Claude Code. Claude Code hooks (`"type": "http"`) post agent events to a small server inside the plugin (`127.0.0.1:39217`), and a bundled status line bridge forwards session stats. Keys show the agent state (running / waiting for permission / waiting for input / response ready) and stats (cost, context %, 5h/7d rate limits, tokens, lines); pressing the state key opens the last response in your browser. On Stream Deck +, a dial shows state and stats on the touch strip. Run `node setup.mjs --apply` from the plugin's `bridge` folder to configure Claude Code.
+Claude Deck is a Stream Deck plugin for [Claude Code](https://code.claude.com/). It works with the terminal CLI and with Claude Code in the Claude desktop app.
+
+**What it does**
+
+- **Claude Status** key: session name and agent state (idle / running / waiting for permission / waiting for input / response ready / error), color coded, with an unread dot. Press to open the session's last prompt, last response and pending request in your browser.
+- **Claude Allow/Deny** key: lights up while Claude waits for permission and shows the command. Press to allow (or deny) from Stream Deck. Optional long-press.
+- **Claude Stats** key: cost, context %, 5h / 7d rate limits, context tokens, lines changed or duration. Press to cycle.
+- **Claude Dial** (Stream Deck +): state and stats on the touch strip. Rotate = stat, push = open response (or **allow** while waiting for permission), tap = next session, long touch = **deny**.
+- Each key / dial can follow the most urgent session, the Nth session, sessions whose folder or name contains some text, or (stats and dial) the totals of all sessions.
+
+**Install**
+
+1. Download [`release/dev.elgate.claude-code.streamDeckPlugin`](release/dev.elgate.claude-code.streamDeckPlugin) and double-click it.
+2. Open **http://127.0.0.1:39217/setup** and press the green button. It adds `"type": "http"` hooks to `~/.claude/settings.json` (a backup is kept; your other settings stay). Tick the status line option if you use the terminal CLI, to get exact cost and rate limits; your own status line keeps working.
+3. Restart Claude Code and send a prompt. Drag the "Claude Deck" actions onto your Stream Deck.
+
+No Node.js install is needed. Without a status line (desktop app), cost is estimated from the transcript at API list prices. The plugin only listens on 127.0.0.1 and never changes Claude Code's behaviour unless you press allow / deny.
 
 ## License
 
